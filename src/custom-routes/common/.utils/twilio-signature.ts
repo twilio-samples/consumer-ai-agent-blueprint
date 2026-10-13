@@ -32,7 +32,7 @@
  */
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import twilio from 'twilio';
-import { createChildLogger } from '../logger/index.js';
+import { createChildLogger } from '../../../logger/index.js';
 
 const log = createChildLogger('twilio-signature');
 

@@ -18,8 +18,8 @@
  * those events yourself, use the hooks on `bindCallContextToSessions()`.
  */
 import type { ConversationId, ConversationSession, VoiceChannel } from 'twilio-agent-connect';
-import { callContextCache, type CallContext } from '../../cache/call-context-cache.js';
-import { createChildLogger } from '../../logger/index.js';
+import { callContextCache, type CallContext } from '../../../cache/call-context-cache.js';
+import { createChildLogger } from '../../../logger/index.js';
 import { CONFERENCE_NAME_PARAM } from './call-params.js';
 
 const log = createChildLogger('session-context');

@@ -15,7 +15,7 @@
 import 'dotenv/config';
 import twilio from 'twilio';
 import { normalisePublicDomain, requireEnv } from '../config.js';
-import { CONFERENCE_PATHS } from '../custom-routes/conference/paths.js';
+import { CONFERENCE_PATHS } from '../custom-routes/conference/.utils/paths.js';
 import { createChildLogger } from '../logger/index.js';
 
 const log = createChildLogger('provision');

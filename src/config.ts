@@ -20,6 +20,26 @@ export interface AppConfig {
   host: string;
   /** Local testing only: skip signature checks on custom routes. */
   disableSignatureValidation: boolean;
+  /** Bearer token for routes we call ourselves (e.g. place-outbound-call). */
+  functionsApiKey?: string;
+  /** Outbound answering machine detection. */
+  outboundAmd: OutboundAmdConfig;
+}
+
+/**
+ * Outbound AMD settings. Uses synchronous AMD: Twilio holds the answer webhook
+ * (`/twiml`) until it has classified the answerer and sends `AnsweredBy`.
+ */
+export interface OutboundAmdConfig {
+  enabled: boolean;
+  /**
+   * `Enable` returns as soon as a human/machine is detected.
+   * `DetectMessageEnd` waits for the voicemail beep - use it if a machine should
+   * get a message left on it.
+   */
+  mode: 'Enable' | 'DetectMessageEnd';
+  /** Seconds Twilio may spend detecting (2-60). */
+  timeoutSeconds: number;
 }
 
 export function requireEnv(name: string): string {
@@ -46,5 +66,23 @@ export function loadAppConfig(): AppConfig {
     port: Number(process.env.PORT ?? 8000),
     host: process.env.HOST ?? '0.0.0.0',
     disableSignatureValidation: process.env.DISABLE_TWILIO_SIGNATURE_VALIDATION === 'true',
+    functionsApiKey: process.env.FUNCTIONS_API_KEY?.trim() || undefined,
+    outboundAmd: loadOutboundAmdConfig(),
+  };
+}
+
+function loadOutboundAmdConfig(): OutboundAmdConfig {
+  const mode = process.env.OUTBOUND_AMD_MODE?.trim() || 'Enable';
+  if (mode !== 'Enable' && mode !== 'DetectMessageEnd') {
+    throw new Error(`Invalid OUTBOUND_AMD_MODE: expected Enable or DetectMessageEnd, got "${mode}"`);
+  }
+  const timeoutSeconds = Number(process.env.OUTBOUND_AMD_TIMEOUT_SECONDS ?? 30);
+  if (!Number.isInteger(timeoutSeconds) || timeoutSeconds < 2 || timeoutSeconds > 60) {
+    throw new Error(`Invalid OUTBOUND_AMD_TIMEOUT_SECONDS: expected an integer 2-60`);
+  }
+  return {
+    enabled: process.env.OUTBOUND_AMD_ENABLED === 'true',
+    mode,
+    timeoutSeconds,
   };
 }

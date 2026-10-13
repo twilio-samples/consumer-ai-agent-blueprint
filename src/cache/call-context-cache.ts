@@ -14,7 +14,7 @@
  *
  *   step                                  key source                  action
  *   ------------------------------------  --------------------------  -------------------------
- *   POST /twiml          (caller leg)     CallSid                     create(params)
+ *   POST /twiml   (customer leg, in/out)  CallSid                     create(params)
  *   POST /conference/status  join         FriendlyName                attach conferenceSid
  *   POST /conference/agent-twiml (AI leg) ?conferenceName= on URL     read params -> TwiML
  *   ConversationRelay WS `setup`          <Parameter conferenceName>  read -> session.metadata
@@ -24,7 +24,7 @@
  * -----------
  * `params` is an opaque `Record<string, string>` - the cache doesn't know or care
  * what keys a framework user passes. Interpretation of well-known keys (like
- * `welcomeGreeting`) lives in `src/custom-routes/conference/call-params.ts`.
+ * `welcomeGreeting`) lives in `src/custom-routes/conference/.utils/call-params.ts`.
  * Swap the store via `setCallContextStore()` for multi-instance deployments.
  */
 import { InMemoryTtlStore, type KeyValueStore } from './ttl-store.js';
@@ -32,14 +32,22 @@ import { InMemoryTtlStore, type KeyValueStore } from './ttl-store.js';
 /** Arbitrary string parameters supplied on the inbound `/twiml` query string. */
 export type CallParams = Record<string, string>;
 
+export type CallDirection = 'inbound' | 'outbound';
+
 export interface CallContext {
   /** Original caller CallSid. Also the conference friendly name. */
   conferenceName: string;
   /** Query params from the inbound `/twiml` request (user-supplied, opaque). */
   params: CallParams;
-  /** Caller's `From` / `To` from the inbound webhook. */
-  from?: string;
-  to?: string;
+  /** `inbound` (customer called us) or `outbound` (we called the customer). */
+  direction: CallDirection;
+  /**
+   * The customer's phone number, whichever way the call went: `From` on
+   * inbound calls, `To` on outbound calls. Use this instead of raw From/To.
+   */
+  externalPhoneNumber?: string;
+  /** Our Twilio number on this call (the other side of `externalPhoneNumber`). */
+  twilioPhoneNumber?: string;
   /** Conference SID (CF...), known once the conference starts. */
   conferenceSid?: string;
   /** CallSid of the AI (ConversationRelay) participant leg, once created. */

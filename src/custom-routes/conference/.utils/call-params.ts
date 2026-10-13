@@ -17,8 +17,8 @@ import {
   VoiceTwiMLOptionsConversationRelaySchema,
   type VoiceTwiMLOptionsConversationRelay,
 } from 'twilio-agent-connect';
-import type { CallContext, CallParams } from '../../cache/call-context-cache.js';
-import { createChildLogger } from '../../logger/index.js';
+import type { CallContext, CallParams } from '../../../cache/call-context-cache.js';
+import { createChildLogger } from '../../../logger/index.js';
 
 const log = createChildLogger('call-params');
 

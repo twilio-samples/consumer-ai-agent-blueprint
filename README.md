@@ -24,21 +24,32 @@ The AI leg has its own CallSid, and in relay-only mode TAC uses that as the `con
 
 ```
 src/
-  index.ts                         wiring: logger → TAC → Fastify → signature hook → custom routes → agent
-  config.ts                        app env loading
+  index.ts                         wiring: logger → TAC → Fastify → route auth hook → custom routes → agent
+  config.ts                        app env loading (incl. outbound AMD + FUNCTIONS_API_KEY)
   logger/index.ts                  pino logger (pino-pretty in dev, JSON in prod, PII-scrubbed), shared by Fastify + TAC
   cache/
     ttl-store.ts                   generic KeyValueStore<T> + InMemoryTtlStore (swap for Redis to scale out)
-    call-context-cache.ts          CallContext keyed by original CallSid / conference name
+    call-context-cache.ts          CallContext keyed by customer-leg CallSid / conference name
   custom-routes/
     index.ts                       route module registry
     types.ts                       CustomRouteModule / RouteContext contract
-    twilio-signature.ts            signature preHandler (query-string safe)
+    common/.utils/
+      twilio-signature.ts          signature preHandler (query-string safe)   → config.twilioWebhook
+      api-key-auth.ts              Bearer FUNCTIONS_API_KEY preHandler        → config.requireApiKey
+      twiml.ts                     sendTwiml / hangupTwiml / publicUrl helpers
     conference/
-      index.ts                     /twiml, /conference/status, /conference/agent-twiml
-      paths.ts                     route paths (shared with scripts)
-      call-params.ts               which query params mean what (welcomeGreeting, language, …)
-      session-context.ts           attaches CallContext to TAC sessions; getCallContext(session)
+      index.ts                     registers the conference routes below
+      twiml.ts                     POST /twiml (inbound + outbound customer leg, AMD branch)
+      status.ts                    POST /conference/status (add AI on join, retry, evict on end)
+      agent-twiml.ts               POST /conference/agent-twiml (AI leg → ConversationRelay)
+      .utils/
+        agent-participant.ts       add AI participant, retry once, apologise + hang up
+        answering-machine.ts       outbound machine-answer hook (no-op hangup by default)
+        call-params.ts             which query params mean what (welcomeGreeting, language, …)
+        session-context.ts         attaches CallContext to TAC sessions; getCallContext(session)
+        paths.ts                   route paths (shared with scripts)
+    functions/
+      place-outbound-call/index.ts POST /functions/place-outbound-call (+ /status callback)
   scripts/
     provision-twiml-app.ts         idempotent TwiML App create/update
 ```
@@ -56,14 +67,35 @@ npm run dev
 
 To pass parameters, set the phone number's Voice URL to e.g. `https://<domain>/twiml?welcomeGreeting=Hello%20from%20Owl%20Loans&campaign=spring`.
 
+## Outbound calls
+
+```bash
+curl -X POST https://<domain>/functions/place-outbound-call \
+  -H "Authorization: Bearer $FUNCTIONS_API_KEY" \
+  -H 'content-type: application/json' \
+  -d '{"to":"+15551234567","params":{"welcomeGreeting":"Hi Sam","campaign":"renewal"}}'
+# → 201 {"callSid":"CA…","status":"queued"}
+```
+
+The call's answer URL is `/twiml?<params>`, so once a human answers, an outbound call follows exactly the inbound path.
+
+- **AMD** (`OUTBOUND_AMD_ENABLED`, `OUTBOUND_AMD_MODE`, `OUTBOUND_AMD_TIMEOUT_SECONDS`) is synchronous: Twilio holds the `/twiml` request until it knows who answered, then sends `AnsweredBy`.
+  - `human`, `unknown`, or AMD off: the call goes into a conference and the AI is attached.
+  - `machine_*` or `fax`: the answering-machine handler runs instead.
+- **Answering machine:** the default handler hangs up silently. To change that, call `setAnsweringMachineHandler()` from `src/index.ts` before startup (example in [answering-machine.ts](src/custom-routes/conference/.utils/answering-machine.ts)). For voicemail drops, use `OUTBOUND_AMD_MODE=DetectMessageEnd`.
+- **Call progress** (`initiated`, `ringing`, `answered`, `completed`, `busy`, `no-answer`, `failed`) is logged by `/functions/place-outbound-call/status`.
+- **Auth:** this endpoint isn't called by Twilio, so it requires `Authorization: Bearer <FUNCTIONS_API_KEY>`. If the key is unset, it returns 503.
+
 ## Using call params in the agent
 
 ```ts
-import { getCallContext } from './custom-routes/conference/session-context.js';
+import { getCallContext } from './custom-routes/conference/index.js';
 
 tac.onMessageReady(async ({ message, session }) => {
   const ctx = await getCallContext(session);
   ctx?.params.campaign;           // any /twiml query param
+  ctx?.direction;                 // 'inbound' | 'outbound'
+  ctx?.externalPhoneNumber;       // the customer: From on inbound, To on outbound
   ctx?.conferenceSid;             // CF… for later orchestration (transfer, hold)
   ctx?.agentCallSid;              // the AI leg's CallSid
 });
@@ -71,11 +103,11 @@ tac.onMessageReady(async ({ message, session }) => {
 
 ### Adding a well-known param
 
-Params listed in `RELAY_OPTION_PARAMS` ([call-params.ts](src/custom-routes/conference/call-params.ts)) are mapped onto `<ConversationRelay>` attributes and validated against TAC's schema. Currently these are `welcomeGreeting`, `language`, `voice`, `ttsProvider` and `transcriptionProvider`, among others. Every other param passes through untouched. `conferenceName` is reserved.
+Params listed in `RELAY_OPTION_PARAMS` ([call-params.ts](src/custom-routes/conference/.utils/call-params.ts)) are mapped onto `<ConversationRelay>` attributes and validated against TAC's schema. Currently these are `welcomeGreeting`, `language`, `voice`, `ttsProvider` and `transcriptionProvider`, among others. Every other param passes through untouched. `conferenceName` is reserved.
 
 ## Signature validation
 
-Twilio signs `fullUrl + sorted POST params`, and `fullUrl` includes the query string. The validator rebuilds the URL as `https://${TWILIO_VOICE_PUBLIC_DOMAIN}${request.url}`, using the raw request target so the encoding is preserved, and passes only the POST body as params. Any custom route with `config: { twilioWebhook: true }` gets this check automatically. TAC's own routes (`/ws`, `/conversation-relay-callback`, call events) validate themselves.
+Twilio signs `fullUrl + sorted POST params`, and `fullUrl` includes the query string. The validator rebuilds the URL as `https://${TWILIO_VOICE_PUBLIC_DOMAIN}${request.url}`, using the raw request target so the encoding is preserved, and passes only the POST body as params. Any custom route with `config: { twilioWebhook: true }` gets this check automatically. Routes we call ourselves use `config: { requireApiKey: true }` instead. TAC's own routes (`/ws`, `/conversation-relay-callback`, call events) validate themselves.
 
 ## Adding routes
 

@@ -1,0 +1,112 @@
+/**
+ * Adding the AI (ConversationRelay) participant to a customer's conference,
+ * with one retry and a graceful apology + hangup if it can't join.
+ *
+ * Used by `status.ts` (on customer join, and on `participant_add_failed`).
+ */
+import type { Twilio } from 'twilio';
+import { callContextCache } from '../../../cache/call-context-cache.js';
+import type { AppConfig } from '../../../config.js';
+import { createChildLogger } from '../../../logger/index.js';
+import { hangupTwiml } from '../../common/.utils/twiml.js';
+import { CONFERENCE_NAME_PARAM } from './call-params.js';
+
+const log = createChildLogger('agent-participant');
+
+/** Participant label for the AI leg; used to recognise its status events. */
+export const AGENT_LABEL = 'ai-agent';
+
+/** Participant label for the customer (inbound caller or outbound callee). */
+export const CUSTOMER_LABEL = 'customer';
+
+/** Total tries to add the AI participant (1 initial + retries) before giving up. */
+const MAX_AGENT_ATTEMPTS = 2;
+
+/** Spoken to the customer if the AI can't join, before hanging up. */
+const AGENT_UNAVAILABLE_MESSAGE =
+  "Sorry, we're unable to connect you right now. Please try your call again later.";
+
+export interface AgentParticipantDeps {
+  config: AppConfig;
+  twilioClient: Twilio;
+}
+
+export function createAgentParticipantManager({ config, twilioClient }: AgentParticipantDeps) {
+  /**
+   * Add the TwiML App to the conference as the AI participant. Never throws:
+   * API failures are routed to `handleAddFailure`.
+   */
+  async function add(conferenceName: string, conferenceSid: string): Promise<void> {
+    const existing = await callContextCache.get(conferenceName);
+    const context =
+      existing &&
+      (await callContextCache.patch(conferenceName, { agentAttempts: (existing.agentAttempts ?? 0) + 1 }));
+    if (!context) {
+      log.warn({ conferenceName, conferenceSid }, 'No call context; not adding AI agent participant');
+      return;
+    }
+
+    const to = `app:${config.twimlAppSid}?${new URLSearchParams({ [CONFERENCE_NAME_PARAM]: conferenceName })}`;
+    log.info(
+      { conferenceName, conferenceSid, direction: context.direction, to, attempt: context.agentAttempts },
+      'Adding AI agent participant to conference',
+    );
+
+    try {
+      const participant = await twilioClient.conferences(conferenceSid).participants.create({
+        from: config.phoneNumber,
+        to,
+        label: AGENT_LABEL,
+        beep: 'false',
+        earlyMedia: true,
+        // AI leaving shouldn't drop the customer (allows a later handoff).
+        endConferenceOnExit: false,
+      });
+
+      await callContextCache.patch(conferenceName, { agentCallSid: participant.callSid });
+      log.info(
+        { conferenceName, conferenceSid, agentCallSid: participant.callSid, attempt: context.agentAttempts },
+        'AI agent participant created',
+      );
+    } catch (err) {
+      log.error({ err, conferenceName, conferenceSid, attempt: context.agentAttempts }, 'Participant create failed');
+      await handleAddFailure(conferenceName, conferenceSid, 'participant_create_error');
+    }
+  }
+
+  /**
+   * The AI participant couldn't be added: retry up to `MAX_AGENT_ATTEMPTS`,
+   * then apologise to the customer and hang up. Redirecting the customer's leg
+   * out of the conference ends it (`endConferenceOnExit`), which evicts the cache.
+   */
+  async function handleAddFailure(conferenceName: string, conferenceSid: string, reason: string): Promise<void> {
+    const context = await callContextCache.get(conferenceName);
+    if (!context) {
+      log.debug({ conferenceName, reason }, 'AI add failure after call context evicted; ignoring');
+      return;
+    }
+
+    const attempts = context.agentAttempts ?? 1;
+    if (attempts < MAX_AGENT_ATTEMPTS) {
+      log.warn({ conferenceName, conferenceSid, reason, attempts }, 'AI agent failed to join; retrying');
+      await add(conferenceName, conferenceSid);
+      return;
+    }
+
+    log.error(
+      { conferenceName, conferenceSid, reason, attempts },
+      'AI agent failed to join after max attempts; ending customer leg',
+    );
+    try {
+      // conferenceName is the customer leg's CallSid.
+      await twilioClient.calls(conferenceName).update({ twiml: hangupTwiml(AGENT_UNAVAILABLE_MESSAGE) });
+      log.info({ conferenceName }, 'Customer redirected to apology and hangup');
+    } catch (err) {
+      log.error({ err, conferenceName }, 'Failed to redirect customer after AI join failure');
+    }
+  }
+
+  return { add, handleAddFailure };
+}
+
+export type AgentParticipantManager = ReturnType<typeof createAgentParticipantManager>;

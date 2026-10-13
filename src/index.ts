@@ -7,8 +7,9 @@
  *   3. our own Fastify instance handed to TACServer (`fastifyInstance`)
  *   4. TAC's built-in TwiML route moved off `/twiml` so the conference route
  *      can own it (TAC still serves /ws, the relay action callback and call events)
- *   5. an `onRoute` hook that adds Twilio signature validation to every custom
- *      route flagged `config.twilioWebhook` - registered BEFORE the routes
+ *   5. an `onRoute` hook that adds auth to custom routes - registered BEFORE them:
+ *        `config.twilioWebhook` -> Twilio signature validation
+ *        `config.requireApiKey` -> Bearer FUNCTIONS_API_KEY
  *   6. custom routes from `src/custom-routes`
  *   7. the agent's `onMessageReady` handler
  */
@@ -19,8 +20,9 @@ import twilio from 'twilio';
 import { TAC, TACConfig, TACServer, VoiceChannel } from 'twilio-agent-connect';
 import { loadAppConfig } from './config.js';
 import { customRoutes } from './custom-routes/index.js';
-import { getCallContext } from './custom-routes/conference/session-context.js';
-import { createTwilioSignatureValidator } from './custom-routes/twilio-signature.js';
+import { createApiKeyValidator } from './custom-routes/common/.utils/api-key-auth.js';
+import { createTwilioSignatureValidator } from './custom-routes/common/.utils/twilio-signature.js';
+import { getCallContext } from './custom-routes/conference/index.js';
 import { createChildLogger, logger } from './logger/index.js';
 
 const log = createChildLogger('bootstrap');
@@ -30,7 +32,14 @@ const TAC_DEFAULT_TWIML_PATH = '/tac/twiml';
 
 async function main(): Promise<void> {
   const config = loadAppConfig();
-  log.info({ publicDomain: config.publicDomain, twimlAppSid: config.twimlAppSid }, 'Configuration loaded');
+  log.info(
+    {
+      publicDomain: config.publicDomain,
+      twimlAppSid: config.twimlAppSid,
+      outboundAmd: config.outboundAmd.enabled ? config.outboundAmd.mode : 'off',
+    },
+    'Configuration loaded',
+  );
 
   // --- TAC (relay-only: no TWILIO_CONVERSATION_CONFIGURATION_ID) -----------
   const tac = await TAC.create({ config: TACConfig.fromEnv(), logger: createChildLogger('tac') });
@@ -51,13 +60,20 @@ async function main(): Promise<void> {
     disabled: config.disableSignatureValidation,
   });
 
-  // Any route declaring `config.twilioWebhook` gets signature validation.
-  // TAC's own routes already validate internally and don't set this flag.
+  const validateApiKey = createApiKeyValidator(config.functionsApiKey);
+
+  // Attach auth declared in route config. TAC's own routes validate internally
+  // and set neither flag.
   app.addHook('onRoute', (route) => {
-    if (!route.config?.twilioWebhook) return;
+    const auth = route.config?.twilioWebhook
+      ? { handler: validateTwilioSignature, kind: 'twilio-signature' }
+      : route.config?.requireApiKey
+        ? { handler: validateApiKey, kind: 'api-key' }
+        : undefined;
+    if (!auth) return;
     const existing = route.preHandler ? [route.preHandler].flat() : [];
-    route.preHandler = [validateTwilioSignature, ...existing];
-    log.info({ method: route.method, url: route.url }, 'Twilio signature validation attached');
+    route.preHandler = [auth.handler, ...existing];
+    log.info({ method: route.method, url: route.url, auth: auth.kind }, 'Route auth attached');
   });
 
   const server = new TACServer(tac, {
@@ -83,6 +99,7 @@ async function main(): Promise<void> {
       {
         conversationId,
         conferenceName: callContext?.conferenceName,
+        direction: callContext?.direction,
         paramKeys: Object.keys(callContext?.params ?? {}),
       },
       'Message ready',
@@ -101,6 +118,7 @@ async function main(): Promise<void> {
     {
       callerTwiml: `https://${config.publicDomain}/twiml`,
       agentTwiml: `https://${config.publicDomain}/conference/agent-twiml`,
+      placeOutboundCall: `https://${config.publicDomain}/functions/place-outbound-call`,
     },
     'Server ready - point your phone number Voice URL at callerTwiml',
   );

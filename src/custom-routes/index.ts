@@ -1,13 +1,19 @@
 /**
  * Registry of custom route modules loaded by `src/index.ts`.
  *
+ *   conference/                     Twilio webhooks for conference-mode calls
+ *   functions/place-outbound-call/  API to start an outbound call (+ its status callback)
+ *   common/.utils/                  shared helpers (signature + API key auth, TwiML)
+ *
  * To add a feature: create `src/custom-routes/<feature>/index.ts` exporting a
- * `CustomRouteModule` and append it here. Mark Twilio-facing routes with
- * `config: { twilioWebhook: true }` to get signature validation.
+ * `CustomRouteModule` and append it here. Route auth is declarative:
+ *   - `config: { twilioWebhook: true }`  -> X-Twilio-Signature validation
+ *   - `config: { requireApiKey: true }`  -> Authorization: Bearer <FUNCTIONS_API_KEY>
  */
 import { conferenceRoutes } from './conference/index.js';
+import { placeOutboundCallRoutes } from './functions/place-outbound-call/index.js';
 import type { CustomRouteModule } from './types.js';
 
-export const customRoutes: CustomRouteModule[] = [conferenceRoutes];
+export const customRoutes: CustomRouteModule[] = [conferenceRoutes, placeOutboundCallRoutes];
 
 export type { CustomRouteModule, RouteContext } from './types.js';
