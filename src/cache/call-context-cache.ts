@@ -1,0 +1,95 @@
+/**
+ * Per-call context cache.
+ *
+ * Why this exists
+ * ---------------
+ * The caller's inbound `/twiml` webhook can carry arbitrary query parameters,
+ * e.g. `/twiml?welcomeGreeting=Hi%20there&campaign=spring`. In conference mode
+ * the AI agent does NOT run on the caller's call leg - it runs on a separate leg
+ * (new CallSid) that Twilio creates when we add the TwiML App as a conference
+ * participant. Those params therefore have to be carried across call legs.
+ *
+ * We key everything by the ORIGINAL caller CallSid, which is also the
+ * conference friendly name, so every later step can find it:
+ *
+ *   step                                  key source                  action
+ *   ------------------------------------  --------------------------  -------------------------
+ *   POST /twiml          (caller leg)     CallSid                     create(params)
+ *   POST /conference/status  join         FriendlyName                attach conferenceSid
+ *   POST /conference/agent-twiml (AI leg) ?conferenceName= on URL     read params -> TwiML
+ *   ConversationRelay WS `setup`          <Parameter conferenceName>  read -> session.metadata
+ *   POST /conference/status  end          FriendlyName                delete
+ *
+ * Reusability
+ * -----------
+ * `params` is an opaque `Record<string, string>` - the cache doesn't know or care
+ * what keys a framework user passes. Interpretation of well-known keys (like
+ * `welcomeGreeting`) lives in `src/custom-routes/conference/call-params.ts`.
+ * Swap the store via `setCallContextStore()` for multi-instance deployments.
+ */
+import { InMemoryTtlStore, type KeyValueStore } from './ttl-store.js';
+
+/** Arbitrary string parameters supplied on the inbound `/twiml` query string. */
+export type CallParams = Record<string, string>;
+
+export interface CallContext {
+  /** Original caller CallSid. Also the conference friendly name. */
+  conferenceName: string;
+  /** Query params from the inbound `/twiml` request (user-supplied, opaque). */
+  params: CallParams;
+  /** Caller's `From` / `To` from the inbound webhook. */
+  from?: string;
+  to?: string;
+  /** Conference SID (CF...), known once the conference starts. */
+  conferenceSid?: string;
+  /** CallSid of the AI (ConversationRelay) participant leg, once created. */
+  agentCallSid?: string;
+  /** Number of times we've tried to add the AI participant (for retry on failure). */
+  agentAttempts?: number;
+  createdAt: string;
+}
+
+// 4 hours - comfortably longer than any expected call; protects against leaks
+// if the conference-end callback never arrives.
+const DEFAULT_TTL_MS = 4 * 60 * 60 * 1000;
+
+let store: KeyValueStore<CallContext> = new InMemoryTtlStore<CallContext>({
+  name: 'call-context',
+  ttlMs: DEFAULT_TTL_MS,
+});
+
+/** Replace the backing store (e.g. with a Redis implementation). Call before `start()`. */
+export function setCallContextStore(next: KeyValueStore<CallContext>): void {
+  store = next;
+}
+
+/** Typed facade over the store so routes never touch raw keys. */
+export const callContextCache = {
+  create(conferenceName: string, init: Omit<CallContext, 'conferenceName' | 'createdAt'>): Promise<void> {
+    return store.set(conferenceName, { ...init, conferenceName, createdAt: new Date().toISOString() });
+  },
+
+  get(conferenceName: string): Promise<CallContext | undefined> {
+    return store.get(conferenceName);
+  },
+
+  /**
+   * Merge fields into an existing context. No-op (returns undefined) if the
+   * context doesn't exist - we never want a late callback to resurrect an
+   * entry with no params.
+   */
+  async patch(
+    conferenceName: string,
+    fields: Partial<Omit<CallContext, 'conferenceName' | 'createdAt'>>,
+  ): Promise<CallContext | undefined> {
+    const existing = await store.get(conferenceName);
+    if (!existing) return undefined;
+    const next = { ...existing, ...fields, params: { ...existing.params, ...fields.params } };
+    await store.set(conferenceName, next);
+    return next;
+  },
+
+  delete(conferenceName: string): Promise<boolean> {
+    return store.delete(conferenceName);
+  },
+};
