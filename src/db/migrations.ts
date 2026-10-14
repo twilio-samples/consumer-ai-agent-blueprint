@@ -40,6 +40,109 @@ const MIGRATIONS: { version: number; name: string; sql: string }[] = [
       CREATE INDEX idx_onboarding_users_phone ON onboarding_users (phone_number);
     `,
   },
+  {
+    version: 2,
+    name: 'create_caller_id_inventory',
+    sql: `
+      -- Scenario 2: numbers leased per (customer, business) pair.
+      -- A number can hold many concurrent leases as long as each lease is for a
+      -- different business number, so callbacks are routed by (To, From).
+      CREATE TABLE leased_pool_numbers (
+        phone_number   TEXT PRIMARY KEY,                -- E.164
+        phone_sid      TEXT NOT NULL,                   -- PN...
+        status         TEXT NOT NULL CHECK (status IN ('active', 'retired')),
+        area_code      TEXT,
+        created_at     TEXT NOT NULL,
+        updated_at     TEXT NOT NULL
+      );
+
+      CREATE TABLE leases (
+        lease_id              TEXT PRIMARY KEY,
+        pool_number           TEXT NOT NULL REFERENCES leased_pool_numbers (phone_number),
+        external_customer_id  TEXT NOT NULL,
+        business_number       TEXT NOT NULL,            -- E.164 of the business called
+        status                TEXT NOT NULL CHECK (status IN ('active', 'expired', 'released')),
+        purpose               TEXT,                     -- free text from the AI, for callback context
+        context               TEXT NOT NULL DEFAULT '{}',  -- JSON; last call summary etc.
+        leased_at             TEXT NOT NULL,
+        expires_at            TEXT NOT NULL,
+        ended_at              TEXT,
+        last_call_at          TEXT
+      );
+      -- One active lease per (pool number, business): that pair IS the callback route.
+      CREATE UNIQUE INDEX uq_leases_active_route
+        ON leases (pool_number, business_number) WHERE status = 'active';
+      CREATE INDEX idx_leases_customer ON leases (external_customer_id, business_number, status);
+
+      -- Scenario 3: shared, never blocked. Selection strategy is pluggable.
+      CREATE TABLE one_way_pool_numbers (
+        phone_number      TEXT PRIMARY KEY,
+        phone_sid         TEXT NOT NULL,
+        status            TEXT NOT NULL CHECK (status IN ('active', 'retired')),
+        area_code         TEXT,
+        use_count         INTEGER NOT NULL DEFAULT 0,
+        last_used_at      TEXT,
+        reputation_score  REAL,                         -- reserved for later selection logic
+        tags              TEXT NOT NULL DEFAULT '[]',   -- JSON; e.g. industry / tier pools
+        created_at        TEXT NOT NULL,
+        updated_at        TEXT NOT NULL
+      );
+
+      -- Scenario 4: one dedicated number per external customer.
+      -- status 'reserved' = bought and waiting; 'assigned' = owned by a customer.
+      CREATE TABLE dedicated_numbers (
+        phone_number          TEXT PRIMARY KEY,
+        phone_sid             TEXT NOT NULL,
+        status                TEXT NOT NULL CHECK (status IN ('reserved', 'assigned', 'retired')),
+        external_customer_id  TEXT UNIQUE,              -- NULL while reserved
+        area_code             TEXT,
+        assigned_at           TEXT,
+        created_at            TEXT NOT NULL,
+        updated_at            TEXT NOT NULL
+      );
+
+      -- Audit trail: every caller-id-selection request, granted or denied.
+      CREATE TABLE caller_id_selections (
+        selection_id          TEXT PRIMARY KEY,
+        external_customer_id  TEXT NOT NULL,
+        type                  TEXT NOT NULL,
+        target                TEXT NOT NULL,            -- business | primary-user
+        destination           TEXT NOT NULL,            -- E.164 the AI intends to call
+        outcome               TEXT NOT NULL CHECK (outcome IN ('granted', 'denied', 'error')),
+        caller_id             TEXT,                     -- number granted (NULL if denied)
+        lease_id              TEXT,
+        authority             TEXT NOT NULL DEFAULT '{}',  -- JSON validate-authority result
+        reason                TEXT,
+        created_at            TEXT NOT NULL
+      );
+      CREATE INDEX idx_selections_customer ON caller_id_selections (external_customer_id, created_at);
+    `,
+  },
+  {
+    version: 3,
+    name: 'caller_id_audit_allows_release',
+    // SQLite can't alter a CHECK constraint, so rebuild the table to add
+    // outcome 'released' (written by /caller-id/release).
+    sql: `
+      CREATE TABLE caller_id_selections_new (
+        selection_id          TEXT PRIMARY KEY,
+        external_customer_id  TEXT NOT NULL,
+        type                  TEXT NOT NULL,
+        target                TEXT NOT NULL,
+        destination           TEXT NOT NULL,
+        outcome               TEXT NOT NULL CHECK (outcome IN ('granted', 'denied', 'error', 'released')),
+        caller_id             TEXT,
+        lease_id              TEXT,
+        authority             TEXT NOT NULL DEFAULT '{}',
+        reason                TEXT,
+        created_at            TEXT NOT NULL
+      );
+      INSERT INTO caller_id_selections_new SELECT * FROM caller_id_selections;
+      DROP TABLE caller_id_selections;
+      ALTER TABLE caller_id_selections_new RENAME TO caller_id_selections;
+      CREATE INDEX idx_selections_customer ON caller_id_selections (external_customer_id, created_at);
+    `,
+  },
 ];
 
 export function runMigrations(db: DatabaseSync): void {

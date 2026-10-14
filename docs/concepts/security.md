@@ -1,0 +1,64 @@
+# Security
+
+Two kinds of caller, two kinds of auth, both **declared per route** and attached automatically in `src/index.ts`.
+
+| Route config | Auth | For routes called by |
+|---|---|---|
+| `config: { twilioWebhook: true }` | `X-Twilio-Signature` validation | Twilio |
+| `config: { requireApiKey: true }` | `Authorization: Bearer <FUNCTIONS_API_KEY>` | You / the AI platform |
+| neither | none (don't do this for new routes) | n/a |
+
+- **Wiring:** an `onRoute` hook in `src/index.ts` adds the right `preHandler` to each route before the custom routes register.
+- **TAC's own routes** (`/ws`, `/conversation-relay-callback`, `/twilio/call-events/*`) validate signatures themselves.
+
+## Twilio signatures
+
+- Code: `src/custom-routes/common/.utils/twilio-signature.ts`
+- **How Twilio signs:** `Base64(HMAC-SHA1(authToken, fullUrl + sorted POST params))`. `fullUrl` **includes the query string**.
+- **To validate correctly:**
+  1. Rebuild the URL Twilio called: `https://${TWILIO_VOICE_PUBLIC_DOMAIN}` + the raw `request.url`. The raw request target keeps the encoding byte for byte.
+  2. Pass **only** the POST body as params. Never merge the parsed query string in.
+- **Fallbacks:** without `TWILIO_VOICE_PUBLIC_DOMAIN`, the URL comes from `X-Forwarded-Proto`/`-Host`, then `Host`.
+- **Port and encoding:** `twilio.validateRequest` retries with and without the port, and with legacy query-string encoding.
+- **On failure:** `403 { error: "Invalid webhook signature" }`, plus a warning log.
+- **Local testing only:** `DISABLE_TWILIO_SIGNATURE_VALIDATION=true`.
+- **Common cause of 403s:** `TWILIO_VOICE_PUBLIC_DOMAIN` doesn't match the host Twilio actually called, e.g. a stale ngrok name.
+
+## API key
+
+- Code: `src/custom-routes/common/.utils/api-key-auth.ts`
+- **Protected routes:**
+  - `place-outbound-call`
+  - `/onboarding/*`
+  - `/caller-id/*`
+  - `bridge-primary-user`
+- **Comparison** uses `timingSafeEqual`, so response timing doesn't leak the key.
+- **Fails closed:** if `FUNCTIONS_API_KEY` is unset, protected routes return `503`.
+- **Generate a key:** `openssl rand -hex 32`.
+
+## Personal data
+
+- **Identity inputs** (name, address, national ID, date of birth) are sent to Twilio Lookup and **never stored or logged**.
+- **Stored instead:** match levels, the summary score, and the names of the fields supplied.
+- **Logs:**
+  - phone numbers and emails are masked (`+1***1234`)
+  - credentials and identity fields are redacted
+  - see [logging.md](logging.md)
+- **OTP codes** are never logged.
+
+## Abuse controls already in place
+
+- **Caller ID:**
+  - the default `validate-authority` policy denies customers who were never onboarded
+  - every grant, denial and release is audited
+- **Bridge:** never dials a number supplied in the request; it's always the onboarded number.
+- **Outbound binding:** a `selectionId` only binds a call if its caller ID matches `From`.
+
+## Not done yet
+
+See [../todo.md](../todo.md).
+
+- Rate limiting
+- Verify Fraud Guard
+- Requiring a `selectionId` on outbound calls
+- Destination vetting

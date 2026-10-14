@@ -8,6 +8,31 @@
 - **Stronger possession methods**: Silent Network Auth, passkeys, TOTP.
 - **Re-verification**: what happens at `expires_at`, and before high-risk actions.
 
+## Caller ID
+
+- **Scenario 1 (on-behalf-of)**: build the Verified Caller ID flow:
+  - a start endpoint, the Twilio validation call, a status-callback webhook
+  - a TTL plus a removal job
+  - Reassigned Number and SIM Swap pre-checks
+- **Pool overflow**: when a pool is exhausted, buy more automatically or fall back to another pool.
+- **One-way selection**: use reputation, area-code matching, industry or tier pools (`setOneWayStrategy`).
+- **Dedicated numbers**: buy on demand when the reserve is empty; release automatically when onboarding expires.
+- **Retiring numbers**: `/caller-id/release` only frees a number in the database. Add a way to release it from Twilio and mark it `retired`.
+- **place-outbound-call**: require a `selectionId` and reject a `from` the caller wasn't granted.
+- **Callback handling**: replace static messages with voicemail and transcription, a human concierge, or in-app delivery.
+- **Unmatched lease callbacks**: handle a business calling back from a different caller ID (extra business numbers per lease, a lease-picker fallback, or voicemail to the customer).
+- **Callback continuity**: use Conversation Memory directly (profile keyed by lease or customer and business) instead of `leases.purpose` and `context`.
+- **Bridge tool**: register `bridge_primary_user` with an LLM once one is wired in.
+- **Destination vetting** (from the PDF):
+  - confirm the number belongs to a business, using line type
+  - block N11, emergency, premium-rate and international numbers
+  - cap calls per destination
+  - business-hours scheduling
+  - human approval before each call
+  - store the vetting result on the selection
+- **Number trust**: SHAKEN/STIR registration, Voice Integrity, CNAM branding of leased numbers, Voice Reputation monitoring.
+- **Scale**: size calls per second (default 1 per account; calls queue for up to 24 hours) and watch `queue_time`.
+
 ## Consumers / access decisions
 
 - A callback that decides whether a user has "suitably passed", based on the stored outcome.
@@ -29,3 +54,4 @@
 - Replace SQLite with shared storage for multi-node deployments.
 - Encrypt the database at rest.
 - Replace the in-memory call-context cache with a shared store (e.g. Redis).
+- The lease expiry sweeper runs in-process; move it to a single scheduled job for multi-node deployments.

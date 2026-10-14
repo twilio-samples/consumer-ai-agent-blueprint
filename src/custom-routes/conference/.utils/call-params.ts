@@ -25,7 +25,11 @@ const log = createChildLogger('call-params');
 /** `<Parameter>` name used to carry the conference name onto the AI leg's WebSocket. */
 export const CONFERENCE_NAME_PARAM = 'conferenceName';
 
-/** Param names callers can't set - they're used for routing between call legs. */
+/**
+ * Param names with framework meaning. `conferenceName` is internal-only and
+ * dropped. `selectionId` is allowed through (place-outbound-call passes it) but
+ * is validated in number-routing.ts, never trusted as-is.
+ */
 export const RESERVED_PARAMS = new Set<string>([CONFERENCE_NAME_PARAM]);
 
 /** Query params that map 1:1 onto `<ConversationRelay>` TwiML options. */

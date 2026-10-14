@@ -1,0 +1,56 @@
+# Caller ID
+
+Decides **which number the AI calls from** when it acts for an **external customer** (the end user), and what happens when someone calls that number back.
+
+- Code: `src/custom-routes/caller-id/` (selection, release) and `conference/.utils/number-routing.ts` (callbacks)
+- All endpoints need `Authorization: Bearer <FUNCTIONS_API_KEY>`.
+
+## Docs
+
+- [selection.md](selection.md): `POST /caller-id/selection` and validate-authority
+- [release.md](release.md): `POST /caller-id/release`
+- [scenarios.md](scenarios.md): the 4 scenarios in depth, including open questions
+- [routing.md](routing.md): how `/twiml` binds calls and routes callbacks
+- [bridge.md](bridge.md): bringing the user into a live call
+- [data-model.md](data-model.md): tables
+
+## Scenarios at a glance
+
+| # | `type` | Number the business sees | Callback goes to | Status |
+|---|---|---|---|---|
+| 1 | `on-behalf-of` | The customer's own verified number | The customer | **Not implemented**: `501` |
+| 2 | `business-with-proxy` | Leased per (customer, business) | The customer's agent | ✅ |
+| 3 | `business-one-way` | Shared pool, never blocked | A static message | ✅ |
+| 4 | `unique` | Dedicated to the customer | The customer's agent | ✅ |
+
+## Lifecycle
+
+```
+POST /caller-id/selection ─► validate-authority ─► pick a number ─► audit (granted / denied / error)
+          │ { selectionId, callerId, leaseId? }
+          ▼
+POST /functions/place-outbound-call  { from: callerId, params: { selectionId } }
+          ▼
+/twiml binds the call to the customer ─► conference + AI
+          ▼
+(scenario 2) the business calls back ─► the same customer's agent ─► can bridge the user in
+          ▼
+POST /caller-id/release ─► leases released / dedicated number back to reserve ─► audit (released)
+```
+
+## Pools
+
+| Pool | Table | Holds a number for a customer? | Released by |
+|---|---|---|---|
+| Leased | `leased_pool_numbers` + `leases` | Yes, per (customer, business), until the lease ends | Release, TTL expiry |
+| One-way | `one_way_pool_numbers` | No | n/a |
+| Dedicated | `dedicated_numbers` | Yes, until released | Release |
+
+Fill the pools with `npm run provision:pool`; see [../provisioning.md](../provisioning.md).
+
+## Known limitation
+
+**A lease is only as good as the business's caller ID.**
+- Callbacks are matched on (leased number dialled, the caller ID the business calls from).
+- A business that calls back from a different line won't match, and gets the static message.
+- See [routing.md](routing.md#known-limitation-callbacks-depend-on-the-businesss-caller-id).

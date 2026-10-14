@@ -1,0 +1,48 @@
+# Configuration
+
+All settings are environment variables, usually in `.env`. Template: [`.env.example`](../.env.example).
+
+## Required
+
+| Variable | Used by | Notes |
+|---|---|---|
+| `TWILIO_ACCOUNT_SID` | everything | |
+| `TWILIO_AUTH_TOKEN` | signature validation | |
+| `TWILIO_API_KEY`, `TWILIO_API_SECRET` | REST calls | API key auth |
+| `TWILIO_PHONE_NUMBER` | default caller ID, AI participant `from` | E.164 |
+| `TWILIO_VOICE_PUBLIC_DOMAIN` | callback URLs, signatures | Bare host, e.g. `abc.ngrok.dev`. **Must match what Twilio calls**, or you get 403s. |
+| `TWILIO_TWIML_APP_SID` | AI conference leg | Printed by `npm run provision` |
+
+## Feature settings
+
+| Variable | Default | Used by |
+|---|---|---|
+| `FUNCTIONS_API_KEY` | n/a (protected routes return 503 without it) | Every API-key route |
+| `TWILIO_VERIFY_SERVICE_SID` | n/a (onboarding returns 503 without it) | Onboarding OTP |
+| `TWILIO_VERIFY_BRAND_NAME` | n/a | Provision script (or `--verify-brand`) |
+| `ONBOARDING_TTL_DAYS` | `90` | Onboarding record expiry |
+| `DB_PATH` | `./data/app.db` | SQLite |
+| `OUTBOUND_AMD_ENABLED` | `false` | Outbound calls |
+| `OUTBOUND_AMD_MODE` | `Enable` | `Enable` \| `DetectMessageEnd` |
+| `OUTBOUND_AMD_TIMEOUT_SECONDS` | `30` | 2–60 |
+| `CALLER_ID_MAX_LEASE_TTL_SECONDS` | `7776000` (90 days) | Lease length cap |
+| `CALLER_ID_LEASE_SWEEP_INTERVAL_MS` | `60000` | Lease sweeper |
+
+## Optional
+
+| Variable | Default | Notes |
+|---|---|---|
+| `PORT`, `HOST` | `8000`, `0.0.0.0` | |
+| `TWILIO_TWIML_APP_NAME` | `tac-conference-agent` | Provision script |
+| `LOG_LEVEL` | `info` | Falls back to `TWILIO_LOG_LEVEL` |
+| `LOG_PRETTY` | pretty unless production | |
+| `NODE_ENV` | | `production` gives JSON logs |
+| `TAC_ANALYTICS_DISABLED` | | `true` turns off TAC telemetry |
+| `DISABLE_TWILIO_SIGNATURE_VALIDATION` | `false` | **Local testing only** |
+
+## Gotchas
+
+- **Inline comments are fine** (`KEY=value   # note`); dotenv strips them.
+- **Changing the tunnel domain** means:
+  - re-run `npm run provision`
+  - re-point the pool numbers' Voice URLs (not scripted yet)

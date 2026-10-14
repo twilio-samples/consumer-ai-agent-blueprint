@@ -6,19 +6,24 @@
  *
  * Steps:
  *   1. outbound + AMD says machine -> `answering-machine.ts` handler, no conference
- *   2. cache query params + direction + externalPhoneNumber under the CallSid
- *   3. return <Dial><Conference>CallSid</Conference></Dial>
+ *   2. resolve what the call is for (`number-routing.ts`):
+ *        inbound  - by the number dialled (leased / one-way / dedicated / main)
+ *        outbound - by `params.selectionId` from /caller-id/selection
+ *      pool numbers with nothing to route to get a static message, no conference
+ *   3. cache params + direction + externalPhoneNumber + customer binding under the CallSid
+ *   4. return <Dial><Conference>CallSid</Conference></Dial>
  *   The AI is added when the customer joins (see `status.ts`).
  */
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import twilio from 'twilio';
 import { callContextCache, type CallDirection } from '../../cache/call-context-cache.js';
 import { createChildLogger } from '../../logger/index.js';
-import { publicUrl, sendTwiml, type TwilioForm } from '../common/.utils/twiml.js';
+import { hangupTwiml, publicUrl, sendTwiml, type TwilioForm } from '../common/.utils/twiml.js';
 import type { RouteContext } from '../types.js';
 import { CUSTOMER_LABEL } from './.utils/agent-participant.js';
 import { handleAnsweringMachine, isMachineAnswer } from './.utils/answering-machine.js';
 import { extractCallParams } from './.utils/call-params.js';
+import { resolveInboundRoute, resolveOutboundRoute, SELECTION_ID_PARAM } from './.utils/number-routing.js';
 import { CONFERENCE_PATHS } from './.utils/paths.js';
 
 const log = createChildLogger('conference-twiml');
@@ -49,9 +54,40 @@ export function registerTwimlRoute(app: FastifyInstance, { config }: RouteContex
       const params = extractCallParams(request.query);
       const conferenceName = callSid;
 
-      await callContextCache.create(conferenceName, { params, direction, externalPhoneNumber, twilioPhoneNumber });
+      const route =
+        direction === 'inbound'
+          ? resolveInboundRoute(body.To, body.From)
+          : resolveOutboundRoute(params[SELECTION_ID_PARAM], body.From);
+
+      if (route.kind === 'static-message') {
+        // TODO: voicemail / transcription / concierge instead (docs/caller-id/README.md).
+        log.info({ callSid, to: body.To, reason: route.reason }, 'Playing static message - no agent for this number');
+        return sendTwiml(reply, hangupTwiml(route.message));
+      }
+
+      await callContextCache.create(conferenceName, {
+        params,
+        direction,
+        externalPhoneNumber,
+        twilioPhoneNumber,
+        externalCustomerId: route.externalCustomerId,
+        callerIdScenario: route.scenario,
+        leaseId: route.leaseId,
+        leasePurpose: route.leasePurpose,
+        isLeaseCallback: route.isLeaseCallback,
+        selectionId: route.selectionId,
+      });
       log.info(
-        { callSid, direction, externalPhoneNumber, answeredBy: body.AnsweredBy, paramKeys: Object.keys(params) },
+        {
+          callSid,
+          direction,
+          externalPhoneNumber,
+          externalCustomerId: route.externalCustomerId,
+          scenario: route.scenario,
+          leaseId: route.leaseId,
+          answeredBy: body.AnsweredBy,
+          paramKeys: Object.keys(params),
+        },
         'Customer leg answered: call context cached',
       );
 

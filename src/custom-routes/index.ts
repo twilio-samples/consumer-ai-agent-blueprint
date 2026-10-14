@@ -4,6 +4,9 @@
  *   conference/                     Twilio webhooks for conference-mode calls
  *   functions/place-outbound-call/  API to start an outbound call (+ its status callback)
  *   onboarding/                     user onboarding checks (OTP, identity match, SIM swap)
+ *   caller-id/selection/            pick a caller ID per scenario (leased / one-way / dedicated)
+ *   caller-id/release/              release the number(s) held for an external customer
+ *   functions/bridge-primary-user/  add the end user to a live leased-number call (+ TAC tool)
  *   common/.utils/                  shared helpers (signature + API key auth, TwiML)
  *
  * To add a feature: create `src/custom-routes/<feature>/index.ts` exporting a
@@ -12,10 +15,20 @@
  *   - `config: { requireApiKey: true }`  -> Authorization: Bearer <FUNCTIONS_API_KEY>
  */
 import { conferenceRoutes } from './conference/index.js';
+import { bridgePrimaryUserRoutes } from './functions/bridge-primary-user/index.js';
+import { callerIdReleaseRoutes } from './caller-id/release/index.js';
+import { callerIdSelectionRoutes } from './caller-id/selection/index.js';
 import { placeOutboundCallRoutes } from './functions/place-outbound-call/index.js';
 import { onboardingRoutes } from './onboarding/index.js';
 import type { CustomRouteModule } from './types.js';
 
-export const customRoutes: CustomRouteModule[] = [conferenceRoutes, placeOutboundCallRoutes, onboardingRoutes];
+export const customRoutes: CustomRouteModule[] = [
+  conferenceRoutes,
+  placeOutboundCallRoutes,
+  onboardingRoutes,
+  callerIdSelectionRoutes,
+  callerIdReleaseRoutes,
+  bridgePrimaryUserRoutes,
+];
 
 export type { CustomRouteModule, RouteContext } from './types.js';

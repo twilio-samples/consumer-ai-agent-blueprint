@@ -1,0 +1,105 @@
+/**
+ * validate-authority: may this customer's agent get a caller ID for this call?
+ *
+ * Called by /caller-id/selection for EVERY scenario before any number is
+ * handed out. It is the single place to impose standards on top of the
+ * onboarding checks (possession, ownership, SIM swap, line type, expiry).
+ *
+ * Default policy:
+ *   - DENY if the customer has no onboarding record (`no_onboarding_record`)
+ *   - otherwise ALLOW, noting gaps (`onboarding_expired`, `possession_not_approved`)
+ *     so the audit trail shows what a stricter policy would have seen.
+ * Replace it with `setAuthorityPolicy()`:
+ *
+ *   setAuthorityPolicy(({ type, onboarding }) => {
+ *     if (!onboarding) return deny('no_onboarding_record');
+ *     if (onboarding.possessionStatus !== 'approved') return deny('possession_not_approved');
+ *     if (type === 'business-with-proxy' && onboarding.tier !== 'full') return deny('full_tier_required');
+ *     return allow();
+ *   });
+ *
+ * The result (allowed, reasons, signals) is stored on the selection record.
+ */
+import { onboardingUsers } from '../../../../db/onboarding-users.js';
+import { createChildLogger } from '../../../../logger/index.js';
+import type { OnboardingUser } from '../../../onboarding/.utils/types.js';
+import type { CallerIdTarget, CallerIdType } from '../../.utils/types.js';
+
+const log = createChildLogger('validate-authority');
+
+export interface AuthorityRequest {
+  type: CallerIdType;
+  target: CallerIdTarget;
+  externalCustomerId: string;
+  /** E.164 the agent intends to call. */
+  destination: string;
+  /** The stored onboarding record, if the customer was onboarded. */
+  onboarding: OnboardingUser | undefined;
+}
+
+export interface AuthorityResult {
+  allowed: boolean;
+  /** Machine-readable reasons; for a denial, why. For an allow, notable gaps. */
+  reasons: string[];
+  /** Snapshot of the signals the decision was based on (for the audit trail). */
+  signals: Record<string, unknown>;
+}
+
+export type AuthorityPolicy = (request: AuthorityRequest) => Omit<AuthorityResult, 'signals'> | Promise<Omit<AuthorityResult, 'signals'>>;
+
+export const allow = (...reasons: string[]) => ({ allowed: true, reasons });
+export const deny = (...reasons: string[]) => ({ allowed: false, reasons });
+
+function signalsFor(onboarding: OnboardingUser | undefined): Record<string, unknown> {
+  if (!onboarding) return { onboarded: false };
+  return {
+    onboarded: true,
+    tier: onboarding.tier,
+    expired: new Date(onboarding.expiresAt) <= new Date(),
+    possession: onboarding.possessionStatus,
+    ownership: onboarding.ownershipStatus,
+    ownershipScore: onboarding.checkDetails.ownership?.summaryScore ?? null,
+    simSwap: onboarding.simSwapStatus,
+    swappedInPeriod: onboarding.checkDetails.simSwap?.swappedInPeriod ?? null,
+    deviceIntel: onboarding.deviceIntelStatus,
+    lineType: onboarding.lineType,
+  };
+}
+
+/**
+ * Default: deny customers who were never onboarded; otherwise allow, but flag
+ * what a stricter policy would care about.
+ */
+const defaultPolicy: AuthorityPolicy = ({ onboarding }) => {
+  if (!onboarding) return deny('no_onboarding_record');
+  const notes: string[] = [];
+  if (new Date(onboarding.expiresAt) <= new Date()) notes.push('onboarding_expired');
+  if (onboarding.possessionStatus !== 'approved') notes.push('possession_not_approved');
+  return allow(...notes);
+};
+
+let policy: AuthorityPolicy = defaultPolicy;
+
+/** Replace the authority policy. Call before `server.start()`. */
+export function setAuthorityPolicy(next: AuthorityPolicy): void {
+  policy = next;
+}
+
+export async function validateAuthority(
+  request: Omit<AuthorityRequest, 'onboarding'>,
+): Promise<AuthorityResult> {
+  const onboarding = onboardingUsers.get(request.externalCustomerId);
+  const signals = signalsFor(onboarding);
+  try {
+    const decision = await policy({ ...request, onboarding });
+    log.info(
+      { externalCustomerId: request.externalCustomerId, type: request.type, allowed: decision.allowed, reasons: decision.reasons },
+      'Authority evaluated',
+    );
+    return { ...decision, signals };
+  } catch (err) {
+    // A broken policy must fail closed - never hand out a number on error.
+    log.error({ err, externalCustomerId: request.externalCustomerId }, 'Authority policy threw; denying');
+    return { allowed: false, reasons: ['policy_error'], signals };
+  }
+}

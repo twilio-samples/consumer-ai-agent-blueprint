@@ -1,0 +1,95 @@
+# Caller-ID selection
+
+Gives the AI a caller ID for a call it's about to place for a customer.
+
+- Code: `src/custom-routes/caller-id/selection/`
+  - `index.ts`: the route
+  - `.utils/validate-authority.ts`: may this customer have a number?
+  - `.utils/selectors.ts`: one selector per scenario
+- Shared types: `src/custom-routes/caller-id/.utils/types.ts`
+
+## `POST /caller-id/selection`
+
+```json
+{
+  "type": "business-with-proxy",
+  "externalCustomerId": "cust_123",
+  "destination": "+13125550123",
+  "target": "business",
+  "leaseTtlSeconds": 7200,
+  "purpose": "christmas light installation quote"
+}
+```
+
+| Field | Required | Notes |
+|---|---|---|
+| `type` | ✅ | `on-behalf-of` \| `business-with-proxy` \| `business-one-way` \| `unique` |
+| `externalCustomerId` | ✅ | Must have an onboarding record (default policy) |
+| `destination` | ✅ | E.164 number the AI will call |
+| `target` | | `business` (default) \| `primary-user` |
+| `leaseTtlSeconds` | `business-with-proxy` only | Max `CALLER_ID_MAX_LEASE_TTL_SECONDS` (default 90 days) |
+| `purpose` | | Stored on the lease; given to the agent on callbacks |
+
+## Responses
+
+| Status | Body | When |
+|---|---|---|
+| `201` | `{ status: "granted", selectionId, callerId, callbackNumber, leaseId?, expiresAt? }` | Number handed out |
+| `400` | `{ status: "failed", error }` | Bad input, missing or excessive `leaseTtlSeconds` |
+| `403` | `{ status: "denied", selectionId, reasons }` | validate-authority refused |
+| `501` | `on_behalf_of_not_implemented` | Scenario 1 |
+| `503` | `leased_pool_exhausted` \| `one_way_pool_empty` \| `dedicated_reserve_exhausted` | No number available |
+
+- `callbackNumber` is for the agent's opening line ("calling on behalf of…, you can reach us at…"). It's `null` for one-way numbers.
+- **Every request is audited** in `caller_id_selections`, with outcome `granted`, `denied` or `error`, including denials.
+
+## Order of operations
+
+1. Validate the input, plus the scenario rules (TTL required for leases).
+2. **validate-authority**.
+3. Run the scenario's selector.
+4. Write the audit record and respond.
+
+## validate-authority
+
+- Runs for **every** scenario, before any number is touched.
+- **Input:** `type`, `target`, `externalCustomerId`, `destination`, and the stored onboarding record.
+- **Default policy:**
+  - **Deny** if there's no onboarding record (`no_onboarding_record`).
+  - Otherwise **allow**, with notes: `onboarding_expired`, `possession_not_approved`.
+- **Signals snapshot** stored on the audit record: tier, expired, possession, ownership and score, SIM swap, device intel, line type.
+- **Replace it** with `setAuthorityPolicy(fn)` before `server.start()`:
+
+```ts
+import { setAuthorityPolicy, allow, deny } from './custom-routes/caller-id/selection/index.js';
+
+setAuthorityPolicy(({ type, onboarding }) => {
+  if (!onboarding) return deny('no_onboarding_record');
+  if (onboarding.possessionStatus !== 'approved') return deny('possession_not_approved');
+  if (type === 'business-with-proxy' && onboarding.tier !== 'full') return deny('full_tier_required');
+  return allow();
+});
+```
+
+- **Fails closed:** if the policy throws, the request is denied (`policy_error`).
+
+## Selectors
+
+| Scenario | Selector | Behaviour |
+|---|---|---|
+| `business-with-proxy` | `selectLeased` | Reuse the active lease for (customer, business), extending it if the new TTL is longer. Otherwise lease the pool number with the fewest active leases that has **no** active lease to this business. |
+| `business-one-way` | `selectOneWay` | Pluggable strategy (`setOneWayStrategy`); the default is least recently used. Increments `use_count`. |
+| `unique` | `selectDedicated` | Return the customer's dedicated number, or assign the oldest reserved one. |
+| `on-behalf-of` | n/a | `501` |
+
+- **Lease allocation runs in one SQLite transaction**, so two requests can't take the same (number, business) route.
+- **Expired leases are marked first**, so they never block allocation.
+
+## Then place the call
+
+```json
+POST /functions/place-outbound-call
+{ "to": "<destination>", "from": "<callerId>", "params": { "selectionId": "<selectionId>" } }
+```
+
+See [routing.md](routing.md) for how `selectionId` is checked.

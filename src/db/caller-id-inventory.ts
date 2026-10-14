@@ -1,0 +1,455 @@
+/**
+ * Repositories for the caller-ID number inventory:
+ *   leasedPool    - scenario 2 numbers + leases (exclusive per customer/business pair)
+ *   oneWayPool    - scenario 3 shared numbers (never blocked)
+ *   dedicated     - scenario 4 one-number-per-customer
+ *   selections    - audit trail of every /caller-id/selection request
+ *
+ * Writes that must not race (lease allocation, dedicated assignment) run in a
+ * single SQLite transaction. node:sqlite is synchronous, so a transaction can't
+ * interleave with another request in this process.
+ */
+import { randomUUID } from 'node:crypto';
+import type { DatabaseSync } from 'node:sqlite';
+import { getDb } from './index.js';
+
+const nowIso = () => new Date().toISOString();
+
+function inTransaction<T>(db: DatabaseSync, fn: () => T): T {
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const result = fn();
+    db.exec('COMMIT');
+    return result;
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
+}
+
+export type PoolName = 'leased' | 'one-way' | 'dedicated';
+
+export interface PoolNumberInput {
+  phoneNumber: string;
+  phoneSid: string;
+  areaCode?: string | null;
+}
+
+// --- Scenario 2: leased pool ---------------------------------------------------
+
+export interface Lease {
+  leaseId: string;
+  poolNumber: string;
+  externalCustomerId: string;
+  businessNumber: string;
+  status: 'active' | 'expired' | 'released';
+  purpose: string | null;
+  context: Record<string, unknown>;
+  leasedAt: string;
+  expiresAt: string;
+  endedAt: string | null;
+  lastCallAt: string | null;
+}
+
+interface LeaseRow {
+  lease_id: string;
+  pool_number: string;
+  external_customer_id: string;
+  business_number: string;
+  status: Lease['status'];
+  purpose: string | null;
+  context: string;
+  leased_at: string;
+  expires_at: string;
+  ended_at: string | null;
+  last_call_at: string | null;
+}
+
+function leaseFromRow(row: LeaseRow): Lease {
+  return {
+    leaseId: row.lease_id,
+    poolNumber: row.pool_number,
+    externalCustomerId: row.external_customer_id,
+    businessNumber: row.business_number,
+    status: row.status,
+    purpose: row.purpose,
+    context: JSON.parse(row.context) as Record<string, unknown>,
+    leasedAt: row.leased_at,
+    expiresAt: row.expires_at,
+    endedAt: row.ended_at,
+    lastCallAt: row.last_call_at,
+  };
+}
+
+export type LeaseAllocation =
+  | { outcome: 'reused'; lease: Lease }
+  | { outcome: 'created'; lease: Lease }
+  | { outcome: 'pool_exhausted' };
+
+export const leasedPool = {
+  addNumber({ phoneNumber, phoneSid, areaCode }: PoolNumberInput): void {
+    const now = nowIso();
+    getDb()
+      .prepare(
+        `INSERT INTO leased_pool_numbers (phone_number, phone_sid, status, area_code, created_at, updated_at)
+         VALUES (?, ?, 'active', ?, ?, ?)
+         ON CONFLICT (phone_number) DO UPDATE SET phone_sid = excluded.phone_sid, status = 'active', updated_at = excluded.updated_at`,
+      )
+      .run(phoneNumber, phoneSid, areaCode ?? null, now, now);
+  },
+
+  isPoolNumber(phoneNumber: string): boolean {
+    return !!getDb()
+      .prepare(`SELECT 1 FROM leased_pool_numbers WHERE phone_number = ? AND status = 'active'`)
+      .get(phoneNumber);
+  },
+
+  /**
+   * Get or create the lease for (customer, business).
+   *   - an unexpired active lease for the pair is reused (and its TTL extended
+   *     if the new request asks for longer)
+   *   - otherwise pick the active pool number with the fewest active leases
+   *     that has NO active lease to this business (the callback route must be
+   *     unique per (pool number, business))
+   */
+  allocate(
+    externalCustomerId: string,
+    businessNumber: string,
+    ttlSeconds: number,
+    purpose: string | undefined,
+  ): LeaseAllocation {
+    const db = getDb();
+    return inTransaction(db, () => {
+      const now = new Date();
+      const requestedExpiry = new Date(now.getTime() + ttlSeconds * 1000).toISOString();
+
+      // Expire anything past its time first, so it can't block allocation.
+      db.prepare(`UPDATE leases SET status = 'expired', ended_at = ? WHERE status = 'active' AND expires_at <= ?`).run(
+        now.toISOString(),
+        now.toISOString(),
+      );
+
+      const existing = db
+        .prepare(
+          `SELECT * FROM leases WHERE external_customer_id = ? AND business_number = ? AND status = 'active'
+           ORDER BY leased_at DESC LIMIT 1`,
+        )
+        .get(externalCustomerId, businessNumber) as LeaseRow | undefined;
+
+      if (existing) {
+        const expiresAt = requestedExpiry > existing.expires_at ? requestedExpiry : existing.expires_at;
+        db.prepare(`UPDATE leases SET expires_at = ?, purpose = COALESCE(?, purpose) WHERE lease_id = ?`).run(
+          expiresAt,
+          purpose ?? null,
+          existing.lease_id,
+        );
+        return {
+          outcome: 'reused',
+          lease: leaseFromRow({ ...existing, expires_at: expiresAt, purpose: purpose ?? existing.purpose }),
+        };
+      }
+
+      const candidate = db
+        .prepare(
+          `SELECT n.phone_number,
+                  (SELECT COUNT(*) FROM leases l WHERE l.pool_number = n.phone_number AND l.status = 'active') AS active_leases
+           FROM leased_pool_numbers n
+           WHERE n.status = 'active'
+             AND NOT EXISTS (
+               SELECT 1 FROM leases l
+               WHERE l.pool_number = n.phone_number AND l.business_number = ? AND l.status = 'active'
+             )
+           ORDER BY active_leases ASC, n.phone_number ASC
+           LIMIT 1`,
+        )
+        .get(businessNumber) as { phone_number: string } | undefined;
+
+      if (!candidate) return { outcome: 'pool_exhausted' };
+
+      const row: LeaseRow = {
+        lease_id: `LS${randomUUID().replace(/-/g, '')}`,
+        pool_number: candidate.phone_number,
+        external_customer_id: externalCustomerId,
+        business_number: businessNumber,
+        status: 'active',
+        purpose: purpose ?? null,
+        context: '{}',
+        leased_at: now.toISOString(),
+        expires_at: requestedExpiry,
+        ended_at: null,
+        last_call_at: null,
+      };
+      db.prepare(
+        `INSERT INTO leases (lease_id, pool_number, external_customer_id, business_number, status, purpose, context, leased_at, expires_at)
+         VALUES (?, ?, ?, ?, 'active', ?, '{}', ?, ?)`,
+      ).run(row.lease_id, row.pool_number, row.external_customer_id, row.business_number, row.purpose, row.leased_at, row.expires_at);
+      return { outcome: 'created', lease: leaseFromRow(row) };
+    });
+  },
+
+  /** Callback routing: the active lease for a call to `poolNumber` from `businessNumber`. */
+  findActiveRoute(poolNumber: string, businessNumber: string): Lease | undefined {
+    const row = getDb()
+      .prepare(
+        `SELECT * FROM leases WHERE pool_number = ? AND business_number = ? AND status = 'active' AND expires_at > ?`,
+      )
+      .get(poolNumber, businessNumber, nowIso()) as LeaseRow | undefined;
+    return row ? leaseFromRow(row) : undefined;
+  },
+
+  get(leaseId: string): Lease | undefined {
+    const row = getDb().prepare('SELECT * FROM leases WHERE lease_id = ?').get(leaseId) as LeaseRow | undefined;
+    return row ? leaseFromRow(row) : undefined;
+  },
+
+  /** Record that a call happened on this lease, merging into its context. */
+  touch(leaseId: string, contextPatch: Record<string, unknown> = {}): void {
+    const lease = this.get(leaseId);
+    if (!lease) return;
+    getDb()
+      .prepare('UPDATE leases SET last_call_at = ?, context = ? WHERE lease_id = ?')
+      .run(nowIso(), JSON.stringify({ ...lease.context, ...contextPatch }), leaseId);
+  },
+
+  release(leaseId: string): boolean {
+    const result = getDb()
+      .prepare(`UPDATE leases SET status = 'released', ended_at = ? WHERE lease_id = ? AND status = 'active'`)
+      .run(nowIso(), leaseId);
+    return Number(result.changes) > 0;
+  },
+
+  /**
+   * End a customer's active leases. Optionally narrow to one business or one
+   * lease. Returns the leases that were released (so the caller can audit them).
+   */
+  releaseForCustomer(
+    externalCustomerId: string,
+    filter: { businessNumber?: string; leaseId?: string } = {},
+  ): Lease[] {
+    const db = getDb();
+    return inTransaction(db, () => {
+      const rows = db
+        .prepare(
+          `SELECT * FROM leases
+           WHERE external_customer_id = ? AND status = 'active'
+             AND (? IS NULL OR business_number = ?)
+             AND (? IS NULL OR lease_id = ?)`,
+        )
+        .all(
+          externalCustomerId,
+          filter.businessNumber ?? null,
+          filter.businessNumber ?? null,
+          filter.leaseId ?? null,
+          filter.leaseId ?? null,
+        ) as unknown as LeaseRow[];
+      const endedAt = nowIso();
+      const update = db.prepare(`UPDATE leases SET status = 'released', ended_at = ? WHERE lease_id = ?`);
+      for (const row of rows) update.run(endedAt, row.lease_id);
+      return rows.map((row) => leaseFromRow({ ...row, status: 'released', ended_at: endedAt }));
+    });
+  },
+
+  /** Mark expired leases. Returns how many changed. Called by the expiry sweeper. */
+  expireDue(): number {
+    const now = nowIso();
+    const result = getDb()
+      .prepare(`UPDATE leases SET status = 'expired', ended_at = ? WHERE status = 'active' AND expires_at <= ?`)
+      .run(now, now);
+    return Number(result.changes);
+  },
+};
+
+// --- Scenario 3: one-way pool ---------------------------------------------------
+
+export interface OneWayPoolNumber {
+  phoneNumber: string;
+  areaCode: string | null;
+  useCount: number;
+  lastUsedAt: string | null;
+  reputationScore: number | null;
+  tags: string[];
+}
+
+export const oneWayPool = {
+  addNumber({ phoneNumber, phoneSid, areaCode }: PoolNumberInput): void {
+    const now = nowIso();
+    getDb()
+      .prepare(
+        `INSERT INTO one_way_pool_numbers (phone_number, phone_sid, status, area_code, created_at, updated_at)
+         VALUES (?, ?, 'active', ?, ?, ?)
+         ON CONFLICT (phone_number) DO UPDATE SET phone_sid = excluded.phone_sid, status = 'active', updated_at = excluded.updated_at`,
+      )
+      .run(phoneNumber, phoneSid, areaCode ?? null, now, now);
+  },
+
+  isPoolNumber(phoneNumber: string): boolean {
+    return !!getDb()
+      .prepare(`SELECT 1 FROM one_way_pool_numbers WHERE phone_number = ? AND status = 'active'`)
+      .get(phoneNumber);
+  },
+
+  listActive(): OneWayPoolNumber[] {
+    const rows = getDb()
+      .prepare(`SELECT * FROM one_way_pool_numbers WHERE status = 'active'`)
+      .all() as {
+      phone_number: string;
+      area_code: string | null;
+      use_count: number;
+      last_used_at: string | null;
+      reputation_score: number | null;
+      tags: string;
+    }[];
+    return rows.map((r) => ({
+      phoneNumber: r.phone_number,
+      areaCode: r.area_code,
+      useCount: r.use_count,
+      lastUsedAt: r.last_used_at,
+      reputationScore: r.reputation_score,
+      tags: JSON.parse(r.tags) as string[],
+    }));
+  },
+
+  recordUse(phoneNumber: string): void {
+    getDb()
+      .prepare('UPDATE one_way_pool_numbers SET use_count = use_count + 1, last_used_at = ?, updated_at = ? WHERE phone_number = ?')
+      .run(nowIso(), nowIso(), phoneNumber);
+  },
+};
+
+// --- Scenario 4: dedicated numbers ----------------------------------------------
+
+export type DedicatedAssignment =
+  | { outcome: 'existing' | 'assigned'; phoneNumber: string; assignedAt: string }
+  | { outcome: 'reserve_exhausted' };
+
+export const dedicatedNumbers = {
+  addReserved({ phoneNumber, phoneSid, areaCode }: PoolNumberInput): void {
+    const now = nowIso();
+    getDb()
+      .prepare(
+        `INSERT INTO dedicated_numbers (phone_number, phone_sid, status, area_code, created_at, updated_at)
+         VALUES (?, ?, 'reserved', ?, ?, ?)
+         ON CONFLICT (phone_number) DO NOTHING`,
+      )
+      .run(phoneNumber, phoneSid, areaCode ?? null, now, now);
+  },
+
+  /** The customer's dedicated number, assigning one from the reserve if they have none. */
+  getOrAssign(externalCustomerId: string): DedicatedAssignment {
+    const db = getDb();
+    return inTransaction(db, () => {
+      const existing = db
+        .prepare(`SELECT phone_number, assigned_at FROM dedicated_numbers WHERE external_customer_id = ? AND status = 'assigned'`)
+        .get(externalCustomerId) as { phone_number: string; assigned_at: string } | undefined;
+      if (existing) return { outcome: 'existing', phoneNumber: existing.phone_number, assignedAt: existing.assigned_at };
+
+      const reserved = db
+        .prepare(`SELECT phone_number FROM dedicated_numbers WHERE status = 'reserved' ORDER BY created_at ASC LIMIT 1`)
+        .get() as { phone_number: string } | undefined;
+      if (!reserved) return { outcome: 'reserve_exhausted' };
+
+      const now = nowIso();
+      db.prepare(
+        `UPDATE dedicated_numbers SET status = 'assigned', external_customer_id = ?, assigned_at = ?, updated_at = ? WHERE phone_number = ?`,
+      ).run(externalCustomerId, now, now, reserved.phone_number);
+      return { outcome: 'assigned', phoneNumber: reserved.phone_number, assignedAt: now };
+    });
+  },
+
+  /**
+   * Return a customer's dedicated number to the reserve so it can be assigned
+   * to someone else. Returns the number released, or undefined if they had none.
+   */
+  release(externalCustomerId: string): string | undefined {
+    const db = getDb();
+    return inTransaction(db, () => {
+      const row = db
+        .prepare(`SELECT phone_number FROM dedicated_numbers WHERE external_customer_id = ? AND status = 'assigned'`)
+        .get(externalCustomerId) as { phone_number: string } | undefined;
+      if (!row) return undefined;
+      db.prepare(
+        `UPDATE dedicated_numbers SET status = 'reserved', external_customer_id = NULL, assigned_at = NULL, updated_at = ?
+         WHERE phone_number = ?`,
+      ).run(nowIso(), row.phone_number);
+      return row.phone_number;
+    });
+  },
+
+  /** Inbound routing: which customer (if any) owns this dedicated number. */
+  findOwner(phoneNumber: string): string | undefined {
+    const row = getDb()
+      .prepare(`SELECT external_customer_id FROM dedicated_numbers WHERE phone_number = ? AND status = 'assigned'`)
+      .get(phoneNumber) as { external_customer_id: string } | undefined;
+    return row?.external_customer_id;
+  },
+
+  isDedicatedNumber(phoneNumber: string): boolean {
+    return !!getDb().prepare(`SELECT 1 FROM dedicated_numbers WHERE phone_number = ? AND status != 'retired'`).get(phoneNumber);
+  },
+};
+
+// --- Audit trail ---------------------------------------------------------------
+
+export interface SelectionRecord {
+  selectionId: string;
+  externalCustomerId: string;
+  type: string;
+  target: string;
+  destination: string;
+  outcome: 'granted' | 'denied' | 'error' | 'released';
+  callerId: string | null;
+  leaseId: string | null;
+  authority: Record<string, unknown>;
+  reason: string | null;
+  createdAt: string;
+}
+
+export const selections = {
+  record(entry: Omit<SelectionRecord, 'selectionId' | 'createdAt'>): SelectionRecord {
+    const record: SelectionRecord = {
+      ...entry,
+      selectionId: `CS${randomUUID().replace(/-/g, '')}`,
+      createdAt: nowIso(),
+    };
+    getDb()
+      .prepare(
+        `INSERT INTO caller_id_selections
+           (selection_id, external_customer_id, type, target, destination, outcome, caller_id, lease_id, authority, reason, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        record.selectionId,
+        record.externalCustomerId,
+        record.type,
+        record.target,
+        record.destination,
+        record.outcome,
+        record.callerId,
+        record.leaseId,
+        JSON.stringify(record.authority),
+        record.reason,
+        record.createdAt,
+      );
+    return record;
+  },
+
+  get(selectionId: string): SelectionRecord | undefined {
+    const row = getDb().prepare('SELECT * FROM caller_id_selections WHERE selection_id = ?').get(selectionId) as
+      | Record<string, string | null>
+      | undefined;
+    if (!row) return undefined;
+    return {
+      selectionId: row.selection_id!,
+      externalCustomerId: row.external_customer_id!,
+      type: row.type!,
+      target: row.target!,
+      destination: row.destination!,
+      outcome: row.outcome as SelectionRecord['outcome'],
+      callerId: row.caller_id ?? null,
+      leaseId: row.lease_id ?? null,
+      authority: JSON.parse(row.authority ?? '{}') as Record<string, unknown>,
+      reason: row.reason ?? null,
+      createdAt: row.created_at!,
+    };
+  },
+};

@@ -23,6 +23,7 @@ import { customRoutes } from './custom-routes/index.js';
 import { createApiKeyValidator } from './custom-routes/common/.utils/api-key-auth.js';
 import { createTwilioSignatureValidator } from './custom-routes/common/.utils/twilio-signature.js';
 import { getCallContext } from './custom-routes/conference/index.js';
+import { leasedPool } from './db/caller-id-inventory.js';
 import { createChildLogger, logger } from './logger/index.js';
 
 const log = createChildLogger('bootstrap');
@@ -100,6 +101,8 @@ async function main(): Promise<void> {
         conversationId,
         conferenceName: callContext?.conferenceName,
         direction: callContext?.direction,
+        externalCustomerId: callContext?.externalCustomerId,
+        scenario: callContext?.callerIdScenario,
         paramKeys: Object.keys(callContext?.params ?? {}),
       },
       'Message ready',
@@ -112,6 +115,18 @@ async function main(): Promise<void> {
       ? `You said: ${message}. This call's parameters are: ${paramSummary}.`
       : `You said: ${message}.`;
   });
+
+  // Expire business-with-proxy leases on a timer so callback routes close on time.
+  // Single-process only (same constraint as SQLite) - see docs/todo.md.
+  const leaseSweeper = setInterval(() => {
+    try {
+      const expired = leasedPool.expireDue();
+      if (expired > 0) log.info({ expired }, 'Expired leases swept');
+    } catch (err) {
+      log.error({ err }, 'Lease sweep failed');
+    }
+  }, config.callerId.leaseSweepIntervalMs);
+  leaseSweeper.unref();
 
   await server.start();
   log.info(

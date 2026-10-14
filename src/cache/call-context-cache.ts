@@ -54,6 +54,22 @@ export interface CallContext {
   agentCallSid?: string;
   /** Number of times we've tried to add the AI participant (for retry on failure). */
   agentAttempts?: number;
+  /**
+   * Who the agent is acting FOR (the end user), when known: from a
+   * /caller-id/selection (outbound) or the number dialled (inbound pool/dedicated).
+   * Distinct from `externalPhoneNumber`, which is the other party on the line.
+   */
+  externalCustomerId?: string;
+  /** Caller-ID scenario this call uses (business-with-proxy, unique, ...). */
+  callerIdScenario?: string;
+  /** Lease backing a business-with-proxy call or callback. */
+  leaseId?: string;
+  /** What the lease was taken out for (lets the agent greet a callback in context). */
+  leasePurpose?: string | null;
+  /** True when this inbound call is a business returning a leased-number call. */
+  isLeaseCallback?: boolean;
+  /** Audit link back to caller_id_selections. */
+  selectionId?: string;
   createdAt: string;
 }
 

@@ -12,8 +12,28 @@
 
 - Idempotent. Re-run it after your public domain changes.
 
+## Number pools
+
+`npm run provision:pool -- --pool leased|one-way|dedicated --count N [--area-code 312] [--dry-run]`
+
+- Buys US local voice numbers, points their Voice URL at `/twiml`, and registers them in the database.
+- **Costs money:** each number is billed monthly. Run `--dry-run` first.
+- **Re-running adds `--count` more** numbers. It doesn't top up to a target.
+- After your public domain changes, re-point the pool numbers' Voice URLs (TODO: script it).
+
+## Current inventory (this account)
+
+| Pool | Numbers |
+|---|---|
+| Leased | 5 (+15592459515, +15592381881, +15592458630, +16413693655, +15592490637) |
+| One-way | 3 (+12294666359, +18782512449, +13183748823) |
+| Dedicated reserve | **0**: scenario 4 returns `503` until you add one |
+
 ## Shortlist (not scripted yet)
 
+- **Re-point pool numbers** after a domain change.
+- **CNAM branding** for leased numbers.
+- **Retire numbers**: release them from Twilio and mark them `retired`.
 - **Verify Fraud Guard**: turn it on for the Verify Service.
 - **Event Streams sink**: webhook for Verify events.
 - **Geo-permissions**: limit SMS and voice destination countries.

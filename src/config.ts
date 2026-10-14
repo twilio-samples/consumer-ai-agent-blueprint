@@ -25,6 +25,14 @@ export interface AppConfig {
   /** Outbound answering machine detection. */
   outboundAmd: OutboundAmdConfig;
   onboarding: OnboardingConfig;
+  callerId: CallerIdConfig;
+}
+
+export interface CallerIdConfig {
+  /** Upper bound on business-with-proxy lease length (default 90 days). */
+  maxLeaseTtlSeconds: number;
+  /** How often expired leases are swept (default 60s). */
+  leaseSweepIntervalMs: number;
 }
 
 export interface OnboardingConfig {
@@ -77,6 +85,10 @@ export function loadAppConfig(): AppConfig {
     functionsApiKey: process.env.FUNCTIONS_API_KEY?.trim() || undefined,
     outboundAmd: loadOutboundAmdConfig(),
     onboarding: loadOnboardingConfig(),
+    callerId: {
+      maxLeaseTtlSeconds: Number(process.env.CALLER_ID_MAX_LEASE_TTL_SECONDS ?? 90 * 24 * 60 * 60),
+      leaseSweepIntervalMs: Number(process.env.CALLER_ID_LEASE_SWEEP_INTERVAL_MS ?? 60_000),
+    },
   };
 }
 

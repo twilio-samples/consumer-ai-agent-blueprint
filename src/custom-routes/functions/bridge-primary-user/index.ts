@@ -1,0 +1,68 @@
+/**
+ * Bridge the primary user into a live business-with-proxy call.
+ *
+ * Two entry points over one implementation (`.utils/bridge.ts`):
+ *   - HTTP:  POST /functions/bridge-primary-user  { "conferenceName": "CA..." }
+ *            for testing / external orchestration (API-key protected)
+ *   - TAC tool: `createBridgePrimaryUserTool(twilioClient)` - a `defineTool`
+ *            definition ready to hand to an LLM once one is wired in. The agent
+ *            gets `conferenceName` from its call context (getCallContext).
+ */
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { Twilio } from 'twilio';
+import { defineTool } from 'twilio-agent-connect';
+import { z } from 'zod';
+import type { CustomRouteModule, RouteContext } from '../../types.js';
+import { bridgePrimaryUser } from './.utils/bridge.js';
+
+export const BRIDGE_PRIMARY_USER_PATH = '/functions/bridge-primary-user';
+
+const bodySchema = z.object({ conferenceName: z.string().trim().regex(/^CA[0-9a-f]{32}$/i) }).strict();
+
+function registerRoute(app: FastifyInstance, { twilioClient }: RouteContext): void {
+  app.post(
+    BRIDGE_PRIMARY_USER_PATH,
+    { config: { requireApiKey: true } },
+    async (request: FastifyRequest<{ Body: unknown }>, reply) => {
+      const parsed = bodySchema.safeParse(request.body);
+      if (!parsed.success) {
+        return reply.code(400).send({ status: 'failed', error: 'conferenceName must be a CallSid (CA...)' });
+      }
+      const result = await bridgePrimaryUser(twilioClient, parsed.data.conferenceName);
+      if (!result.ok) return reply.code(result.status).send({ status: 'failed', error: result.reason });
+      return reply.code(201).send({ status: 'bridging', ...result });
+    },
+  );
+}
+
+/**
+ * TAC tool definition. Register it with your LLM when one is added, e.g.
+ *   const tools = [createBridgePrimaryUserTool(twilioClient)];
+ *   openai.chat.completions.create({ tools: tools.map((t) => t.toOpenAIFormat()), ... })
+ */
+export function createBridgePrimaryUserTool(twilioClient: Twilio) {
+  return defineTool<{ conferenceName: string }, Record<string, unknown>>(
+    'bridge_primary_user',
+    'Bring the person you are calling on behalf of into this call. Use only when the business needs to ' +
+      'speak to them directly (to authorise something, provide missing information, or prove identity). ' +
+      'Tell the business you are connecting them first.',
+    {
+      type: 'object',
+      properties: {
+        conferenceName: { type: 'string', description: 'The conferenceName from your call context.' },
+      },
+      required: ['conferenceName'],
+    },
+    async ({ conferenceName }) => {
+      const result = await bridgePrimaryUser(twilioClient, conferenceName);
+      return result.ok ? { success: true, status: 'dialing_primary_user' } : { success: false, error: result.reason };
+    },
+  );
+}
+
+export const bridgePrimaryUserRoutes: CustomRouteModule = {
+  name: 'bridge-primary-user',
+  register(app, ctx) {
+    registerRoute(app, ctx);
+  },
+};
