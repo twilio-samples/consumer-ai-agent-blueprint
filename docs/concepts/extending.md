@@ -55,3 +55,5 @@ export const myRoutes: CustomRouteModule = {
 - **A ConversationRelay param:** add it to `RELAY_OPTION_PARAMS` in `conference/.utils/call-params.ts`.
 - **A database table:** add a migration (see [storage.md](storage.md)) and a repository in `src/db/`.
 - **Callback behaviour:** replace the `static-message` branch in `conference/twiml.ts`.
+- **A lifecycle event:** add the type to `EVENT_TYPES` in `src/db/events.ts`, then call `recordEvent()` where it happens.
+- **A dashboard view:** add a read route in `custom-routes/dashboard/`, a component under `app/`, and **list the new file in `ALLOWED` in `page.ts`**.

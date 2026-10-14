@@ -7,12 +7,14 @@
  *   POST /onboarding/verify-otp               verify-otp.ts
  *   POST /onboarding/resend-otp               resend-otp.ts
  *   GET  /onboarding/users/:externalCustomerId get-user.ts
+ *   DELETE /onboarding/users/:externalCustomerId delete-user.ts (releases their numbers first)
  *
  * All routes are called by the external AI (not Twilio), so they use
  * `requireApiKey`. See docs/onboarding/ for the API and data model.
  */
 import { getDb } from '../../db/index.js';
 import type { CustomRouteModule } from '../types.js';
+import { registerDeleteUserRoute } from './delete-user.js';
 import { registerGetUserRoute } from './get-user.js';
 import { registerNewUserRoute } from './new-user.js';
 import { registerResendOtpRoute } from './resend-otp.js';
@@ -31,5 +33,6 @@ export const onboardingRoutes: CustomRouteModule = {
     registerVerifyOtpRoute(app, ctx);
     registerResendOtpRoute(app, ctx);
     registerGetUserRoute(app, ctx);
+    registerDeleteUserRoute(app, ctx);
   },
 };

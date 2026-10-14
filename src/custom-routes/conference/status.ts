@@ -8,11 +8,19 @@
  */
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { callContextCache } from '../../cache/call-context-cache.js';
+import { recordEvent, type EventType } from '../../db/events.js';
 import { createChildLogger } from '../../logger/index.js';
 import type { TwilioForm } from '../common/.utils/twiml.js';
 import type { RouteContext } from '../types.js';
 import { AGENT_LABEL, CUSTOMER_LABEL, type AgentParticipantManager } from './.utils/agent-participant.js';
 import { CONFERENCE_PATHS } from './.utils/paths.js';
+
+const CONFERENCE_EVENTS: Record<string, EventType> = {
+  'conference-start': 'conference.started',
+  'participant-join': 'conference.participant_joined',
+  'participant-leave': 'conference.participant_left',
+  'conference-end': 'conference.ended',
+};
 
 const log = createChildLogger('conference-status');
 
@@ -38,6 +46,27 @@ export function registerStatusRoute(
 
       if (!conferenceName || !conferenceSid) {
         return reply.code(200).send('OK');
+      }
+
+      // Read before conference-end evicts it, so the event carries the customer.
+      const context = await callContextCache.get(conferenceName);
+      const eventType = event ? CONFERENCE_EVENTS[event] : undefined;
+      if (eventType) {
+        recordEvent({
+          type: eventType,
+          callSid: body.CallSid,
+          conferenceName,
+          externalCustomerId: context?.externalCustomerId,
+          direction: context?.direction,
+          leaseId: context?.leaseId,
+          selectionId: context?.selectionId,
+          data: {
+            conferenceSid,
+            label,
+            reasonParticipantLeft: body.ReasonParticipantLeft,
+            reasonConferenceEnded: body.ReasonConferenceEnded,
+          },
+        });
       }
 
       switch (event) {

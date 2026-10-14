@@ -290,6 +290,10 @@ To narrow it, add `"type": "business-with-proxy" | "unique" | "on-behalf-of"`, o
 | `503 leased_pool_exhausted` | Every leased number already has a lease to that business. Buy more in step 5. |
 | Server won't start: `Missing required environment variable` | Finish steps 3 and 4 |
 
+## Prefer a UI?
+
+Open **`$BASE/dashboard`** and sign in with your `FUNCTIONS_API_KEY`. It does everything in steps 7–9 with buttons: onboard, verify, make a call in each scenario, release, delete. It also shows the audit trail. See [dashboard.md](dashboard.md).
+
 ## Next steps
 
 - **Add an LLM:** replace the echo stub in `src/index.ts`. See [concepts/extending.md](concepts/extending.md).

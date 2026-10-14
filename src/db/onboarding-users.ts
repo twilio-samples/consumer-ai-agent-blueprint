@@ -51,6 +51,18 @@ export const onboardingUsers = {
     return row ? fromRow(row) : undefined;
   },
 
+  /** All records, newest first (dashboard). */
+  list(): OnboardingUser[] {
+    const rows = getDb().prepare('SELECT * FROM onboarding_users ORDER BY created_at DESC').all() as unknown as Row[];
+    return rows.map(fromRow);
+  },
+
+  /** Hard-delete a record. Returns false if it didn't exist. */
+  delete(externalCustomerId: string): boolean {
+    const result = getDb().prepare('DELETE FROM onboarding_users WHERE external_customer_id = ?').run(externalCustomerId);
+    return Number(result.changes) > 0;
+  },
+
   /** Insert or fully replace a record (create, re-onboard, or upgrade). */
   upsert(user: OnboardingUser): void {
     getDb()

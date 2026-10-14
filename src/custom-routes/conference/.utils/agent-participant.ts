@@ -7,6 +7,7 @@
 import type { Twilio } from 'twilio';
 import { callContextCache } from '../../../cache/call-context-cache.js';
 import type { AppConfig } from '../../../config.js';
+import { recordEvent } from '../../../db/events.js';
 import { createChildLogger } from '../../../logger/index.js';
 import { hangupTwiml } from '../../common/.utils/twiml.js';
 import { CONFERENCE_NAME_PARAM } from './call-params.js';
@@ -64,12 +65,27 @@ export function createAgentParticipantManager({ config, twilioClient }: AgentPar
       });
 
       await callContextCache.patch(conferenceName, { agentCallSid: participant.callSid });
+      recordEvent({
+        type: 'agent.add_attempted',
+        callSid: participant.callSid,
+        conferenceName,
+        externalCustomerId: context.externalCustomerId,
+        direction: context.direction,
+        leaseId: context.leaseId,
+        data: { attempt: context.agentAttempts },
+      });
       log.info(
         { conferenceName, conferenceSid, agentCallSid: participant.callSid, attempt: context.agentAttempts },
         'AI agent participant created',
       );
     } catch (err) {
       log.error({ err, conferenceName, conferenceSid, attempt: context.agentAttempts }, 'Participant create failed');
+      recordEvent({
+        type: 'agent.add_failed',
+        conferenceName,
+        externalCustomerId: context.externalCustomerId,
+        data: { attempt: context.agentAttempts, reason: 'participant_create_error' },
+      });
       await handleAddFailure(conferenceName, conferenceSid, 'participant_create_error');
     }
   }
@@ -87,6 +103,9 @@ export function createAgentParticipantManager({ config, twilioClient }: AgentPar
     }
 
     const attempts = context.agentAttempts ?? 1;
+    if (reason === 'participant_add_failed') {
+      recordEvent({ type: 'agent.add_failed', conferenceName, externalCustomerId: context.externalCustomerId, data: { attempt: attempts, reason } });
+    }
     if (attempts < MAX_AGENT_ATTEMPTS) {
       log.warn({ conferenceName, conferenceSid, reason, attempts }, 'AI agent failed to join; retrying');
       await add(conferenceName, conferenceSid);
@@ -100,6 +119,7 @@ export function createAgentParticipantManager({ config, twilioClient }: AgentPar
     try {
       // conferenceName is the customer leg's CallSid.
       await twilioClient.calls(conferenceName).update({ twiml: hangupTwiml(AGENT_UNAVAILABLE_MESSAGE) });
+      recordEvent({ type: 'agent.gave_up', callSid: conferenceName, conferenceName, externalCustomerId: context.externalCustomerId, data: { attempts, reason } });
       log.info({ conferenceName }, 'Customer redirected to apology and hangup');
     } catch (err) {
       log.error({ err, conferenceName }, 'Failed to redirect customer after AI join failure');

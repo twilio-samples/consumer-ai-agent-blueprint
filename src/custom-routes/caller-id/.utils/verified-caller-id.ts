@@ -15,6 +15,7 @@
  */
 import type { Twilio } from 'twilio';
 import { verifiedCallerIds, type VerifiedCallerId } from '../../../db/caller-id-inventory.js';
+import { recordEvent } from '../../../db/events.js';
 import { createChildLogger } from '../../../logger/index.js';
 
 const log = createChildLogger('verified-caller-id');
@@ -112,6 +113,13 @@ export function handleValidationCallback(form: Record<string, string | undefined
     log.warn({ callSid, status: record.status }, 'Validation callback for a record that is no longer pending; ignoring');
     return record;
   }
+  recordEvent({
+    type: 'verification.result',
+    callSid,
+    externalCustomerId: record.externalCustomerId,
+    toNumber: record.phoneNumber,
+    data: { status: form.VerificationStatus },
+  });
   if (form.VerificationStatus === 'success') {
     verifiedCallerIds.markVerified(record.externalCustomerId, record.phoneNumber, form.OutgoingCallerIdSid ?? null, expiryFrom(ttlDays));
     log.info({ externalCustomerId: record.externalCustomerId, outgoingCallerIdSid: form.OutgoingCallerIdSid }, 'Caller ID verified');

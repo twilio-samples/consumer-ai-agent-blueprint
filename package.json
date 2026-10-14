@@ -10,7 +10,7 @@
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "start": "node dist/index.js",
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && node -e \"require('node:fs').cpSync('src/custom-routes/dashboard/app','dist/custom-routes/dashboard/app',{recursive:true})\"",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "provision": "tsx src/scripts/provision-twiml-app.ts",
     "provision:pool": "tsx src/scripts/provision-number-pool.ts"

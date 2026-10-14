@@ -17,6 +17,7 @@ import type { Twilio } from 'twilio';
 import { callContextCache } from '../../../../cache/call-context-cache.js';
 import { leasedPool } from '../../../../db/caller-id-inventory.js';
 import { onboardingUsers } from '../../../../db/onboarding-users.js';
+import { recordEvent } from '../../../../db/events.js';
 import { createChildLogger } from '../../../../logger/index.js';
 
 const log = createChildLogger('bridge-primary-user');
@@ -63,6 +64,15 @@ export async function bridgePrimaryUser(twilioClient: Twilio, conferenceName: st
       endConferenceOnExit: false,
     });
     leasedPool.touch(lease.leaseId, { lastBridgeAt: new Date().toISOString() });
+    recordEvent({
+      type: 'bridge.requested',
+      callSid: participant.callSid,
+      conferenceName,
+      externalCustomerId: context.externalCustomerId,
+      fromNumber: lease.poolNumber,
+      toNumber: user.phoneNumber,
+      leaseId: lease.leaseId,
+    });
     log.info({ conferenceName, participantCallSid: participant.callSid }, 'Primary user participant created');
     return { ok: true, participantCallSid: participant.callSid, dialed: user.phoneNumber, callerId: lease.poolNumber };
   } catch (err) {

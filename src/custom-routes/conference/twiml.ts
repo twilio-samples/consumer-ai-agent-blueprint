@@ -17,6 +17,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import twilio from 'twilio';
 import { callContextCache, type CallDirection } from '../../cache/call-context-cache.js';
+import { recordEvent } from '../../db/events.js';
 import { createChildLogger } from '../../logger/index.js';
 import { hangupTwiml, publicUrl, sendTwiml, type TwilioForm } from '../common/.utils/twiml.js';
 import type { RouteContext } from '../types.js';
@@ -59,9 +60,32 @@ export function registerTwimlRoute(app: FastifyInstance, { config }: RouteContex
           ? resolveInboundRoute(body.To, body.From)
           : resolveOutboundRoute(params[SELECTION_ID_PARAM], body.From);
 
+      // Every customer-leg call is recorded, including ones that end here.
+      const eventBase = {
+        callSid,
+        conferenceName,
+        direction,
+        fromNumber: body.From,
+        toNumber: body.To,
+        externalCustomerId: route.kind === 'agent' ? route.externalCustomerId : undefined,
+        leaseId: route.kind === 'agent' ? route.leaseId : undefined,
+        selectionId: route.kind === 'agent' ? route.selectionId : undefined,
+      };
+      recordEvent({
+        ...eventBase,
+        type: 'call.received',
+        data: {
+          route: route.kind,
+          scenario: route.kind === 'agent' ? route.scenario : undefined,
+          isLeaseCallback: route.kind === 'agent' ? route.isLeaseCallback : undefined,
+          answeredBy: body.AnsweredBy,
+        },
+      });
+
       if (route.kind === 'static-message') {
         // TODO: voicemail / transcription / concierge instead (docs/caller-id/README.md).
         log.info({ callSid, to: body.To, reason: route.reason }, 'Playing static message - no agent for this number');
+        recordEvent({ ...eventBase, type: 'call.static_message', data: { reason: route.reason } });
         return sendTwiml(reply, hangupTwiml(route.message));
       }
 
@@ -94,6 +118,7 @@ export function registerTwimlRoute(app: FastifyInstance, { config }: RouteContex
       if (direction === 'outbound' && isMachineAnswer(body.AnsweredBy)) {
         const context = await callContextCache.get(conferenceName);
         const twiml = await handleAnsweringMachine({ callSid, answeredBy: body.AnsweredBy!, context: context! });
+        recordEvent({ ...eventBase, type: 'call.answering_machine', data: { answeredBy: body.AnsweredBy } });
         // No conference will be created, so nothing else will evict the entry.
         await callContextCache.delete(conferenceName);
         return sendTwiml(reply, twiml);

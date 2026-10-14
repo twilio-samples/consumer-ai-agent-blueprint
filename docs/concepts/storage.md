@@ -30,6 +30,7 @@ Two stores, both single-process and **demo only**.
 | 3 | `caller_id_audit_allows_release` | `outcome = released` (rebuilds the audit table) |
 | 4 | `create_outbound_call_attempts` | `outbound_call_attempts`: every place-call, tied to its selection |
 | 5 | `create_verified_caller_ids` | `verified_caller_ids` (scenario 1); audit outcome `pending_verification` |
+| 6 | `create_events` | `events`: append-only call lifecycle log |
 
 - **Never edit a shipped migration.** Add a new version instead.
 - **Each migration runs in its own transaction** and rolls back on error.
@@ -38,6 +39,37 @@ Two stores, both single-process and **demo only**.
 
 - Onboarding: [../onboarding/data-model.md](../onboarding/data-model.md)
 - Caller ID: [../caller-id/data-model.md](../caller-id/data-model.md)
+- Events: below
+
+## `events` (migration 6)
+
+An append-only record of what happened on each call. Code: `src/db/events.ts`.
+
+| Column | Notes |
+|---|---|
+| `event_id` PK | `EV…` |
+| `type` | See the table below |
+| `occurred_at` | ISO-8601 UTC |
+| `call_sid` | The call the event is about |
+| `conference_name` | The customer-leg CallSid; groups one call's events into a timeline |
+| `external_customer_id`, `direction`, `from_number`, `to_number`, `lease_id`, `selection_id` | Context, when known |
+| `data` | JSON, event-specific (status, reason, label…) |
+
+| Type | Recorded when |
+|---|---|
+| `call.received` | `/twiml` answers a customer leg (inbound or outbound). This is the **inbound call timestamp**. |
+| `call.static_message` | The shared-number message played |
+| `call.answering_machine` | Outbound AMD detected a machine |
+| `call.status` | Each outbound status callback, so the full status history is kept (not just the latest) |
+| `conference.started` / `participant_joined` / `participant_left` / `ended` | Conference status callbacks |
+| `agent.add_attempted` / `agent.add_failed` / `agent.gave_up` | Adding the AI participant |
+| `agent.connected` | The AI leg requested its TwiML |
+| `bridge.requested` | The primary user was bridged in |
+| `verification.result` | The on-behalf-of verification call finished |
+
+- **`recordEvent()` never throws:** a logging failure can't break a call.
+- **New types** go in `EVENT_TYPES` in `src/db/events.ts`, with a label for the dashboard.
+- **Active calls** = a `call.received` with no `conference.ended`, `call.static_message` or `call.answering_machine` for the same conference, within 4 hours.
 
 ## In-memory cache
 

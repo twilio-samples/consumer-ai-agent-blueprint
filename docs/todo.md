@@ -47,6 +47,12 @@
 - Event Streams sink for Verify events (`verification.approved`), useful only if codes are ever checked outside this service.
 - A webhook to notify the platform when checks complete.
 
+## Dashboard
+
+- Bundle React locally instead of loading it from a CDN, for offline or locked-down networks.
+- Pagination and date filters on the audit views (each is currently capped at the latest 300 rows).
+- A per-call timeline view that joins selections, attempts and events.
+
 ## Storage
 
 - Replace SQLite with shared storage for multi-node deployments.

@@ -208,6 +208,32 @@ const MIGRATIONS: { version: number; name: string; sql: string }[] = [
       CREATE INDEX idx_selections_customer ON caller_id_selections (external_customer_id, created_at);
     `,
   },
+  {
+    version: 6,
+    name: 'create_events',
+    sql: `
+      -- Append-only lifecycle log: calls, conferences, callbacks, bridges,
+      -- answering machines, verification. One row per thing that happened.
+      CREATE TABLE events (
+        event_id              TEXT PRIMARY KEY,         -- EV...
+        type                  TEXT NOT NULL,            -- e.g. call.received, conference.ended
+        occurred_at           TEXT NOT NULL,            -- ISO-8601 UTC
+        call_sid              TEXT,                     -- the call the event is about
+        conference_name       TEXT,                     -- customer-leg CallSid (groups a call's events)
+        external_customer_id  TEXT,
+        direction             TEXT,                     -- inbound | outbound
+        from_number           TEXT,
+        to_number             TEXT,
+        lease_id              TEXT,
+        selection_id          TEXT,
+        data                  TEXT NOT NULL DEFAULT '{}' -- JSON: event-specific detail, never PII beyond numbers
+      );
+      CREATE INDEX idx_events_time ON events (occurred_at);
+      CREATE INDEX idx_events_conference ON events (conference_name, occurred_at);
+      CREATE INDEX idx_events_customer ON events (external_customer_id, occurred_at);
+      CREATE INDEX idx_events_type ON events (type, occurred_at);
+    `,
+  },
 ];
 
 export function runMigrations(db: DatabaseSync): void {

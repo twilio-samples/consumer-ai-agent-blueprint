@@ -20,6 +20,7 @@ Runs identity, possession and fraud checks on a user's phone number and **stores
 3. `POST /onboarding/verify-otp`: possession becomes `approved`, or stays `pending` if the code was wrong.
 4. Optional: `POST /onboarding/resend-otp` if the user didn't get the code.
 5. Any time: `GET /onboarding/users/:externalCustomerId` reads the outcome.
+6. To remove: `DELETE /onboarding/users/:externalCustomerId`.
 
 ## Endpoints
 
@@ -74,6 +75,14 @@ Runs identity, possession and fraud checks on a user's phone number and **stores
 ### `GET /onboarding/users/:externalCustomerId`
 
 - Returns the stored record, plus `expired: true|false`.
+
+### `DELETE /onboarding/users/:externalCustomerId`
+
+- **Releases every number the user holds first** (leases, dedicated number, verified caller ID), using the same logic as `/caller-id/release`. Each release is audited with reason `user_deleted`.
+- **Then deletes the onboarding record.** Past selections, call attempts and events stay in the audit trail.
+- `200 { "status": "deleted", "released": [...] }`.
+- `404` unknown customer.
+- `500 release_failed`: the user is **kept**, so you can retry.
 
 ## Re-posting the same customer
 

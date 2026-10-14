@@ -2,7 +2,7 @@
 
 Hands the number(s) held for a customer back to their pools.
 
-- Code: `src/custom-routes/caller-id/release/index.ts`
+- Code: `src/custom-routes/caller-id/release/index.ts` (the route) and `caller-id/.utils/release-numbers.ts` (the logic, shared with user deletion)
 
 ## `POST /caller-id/release`
 

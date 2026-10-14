@@ -9,6 +9,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { twiMLRequestFromForm } from 'twilio-agent-connect';
 import { callContextCache } from '../../cache/call-context-cache.js';
+import { recordEvent } from '../../db/events.js';
 import { createChildLogger } from '../../logger/index.js';
 import { hangupTwiml, sendTwiml, type TwilioForm } from '../common/.utils/twiml.js';
 import type { RouteContext } from '../types.js';
@@ -40,6 +41,15 @@ export function registerAgentTwimlRoute(app: FastifyInstance, { voiceChannel }: 
       }
 
       await callContextCache.patch(conferenceName, { agentCallSid: body.CallSid });
+      recordEvent({
+        type: 'agent.connected',
+        callSid: body.CallSid,
+        conferenceName,
+        externalCustomerId: context.externalCustomerId,
+        direction: context.direction,
+        leaseId: context.leaseId,
+        selectionId: context.selectionId,
+      });
 
       // TAC still generates the ConversationRelay TwiML (WS URL, action URL,
       // defaults); we only layer per-call options from the cached params.

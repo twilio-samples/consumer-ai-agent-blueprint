@@ -26,6 +26,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { callAttempts, leasedPool, selections, verifiedCallerIds } from '../../../db/caller-id-inventory.js';
+import { recordEvent } from '../../../db/events.js';
 import { createChildLogger } from '../../../logger/index.js';
 import { publicUrl, type TwilioForm } from '../../common/.utils/twiml.js';
 import { extractCallParams } from '../../conference/.utils/call-params.js';
@@ -222,6 +223,16 @@ function registerStatusRoute(app: FastifyInstance): void {
       };
 
       const tracked = body.CallSid && body.CallStatus ? callAttempts.updateStatus(body.CallSid, body.CallStatus) : false;
+      // call_status only keeps the latest; the event log keeps every transition.
+      recordEvent({
+        type: 'call.status',
+        callSid: body.CallSid,
+        conferenceName: body.CallSid,
+        direction: 'outbound',
+        fromNumber: body.From,
+        toNumber: body.To,
+        data: { status: body.CallStatus, answeredBy: body.AnsweredBy, duration: body.CallDuration, sipResponseCode: body.SipResponseCode },
+      });
       if (body.CallStatus && NOT_CONNECTED_STATUSES.has(body.CallStatus)) {
         log.warn({ ...fields, tracked }, 'Outbound call did not connect');
       } else {

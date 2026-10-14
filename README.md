@@ -14,6 +14,7 @@ The AI's "brain" is a placeholder: an echo stub you replace with your LLM. Every
 | **Caller-ID selection** | Picks the number the AI calls from (the user's own verified number, leased, shared or dedicated), and records every decision. |
 | **Caller-ID release** | Hands a customer's numbers back to the pools. |
 | **Bridge primary user** | Lets the AI pull the user into a live call with a business. |
+| **Dashboard** | A web UI at `/dashboard` for onboarding users, placing calls, releasing numbers and reading the audit trail without curl. |
 
 ## How the pieces fit together
 
@@ -63,6 +64,8 @@ npm install && cp .env.example .env     # then follow docs/quickstart.md
 ```
 
 ## Documentation
+
+**Dashboard:** [docs/dashboard.md](docs/dashboard.md)
 
 **Services** (how each one works):
 - [Conference calls](docs/services/conference-calls.md): the call flow, the AI leg, retries, answering machines

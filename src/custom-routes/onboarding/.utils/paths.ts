@@ -4,4 +4,6 @@ export const ONBOARDING_PATHS = {
   verifyOtp: '/onboarding/verify-otp',
   resendOtp: '/onboarding/resend-otp',
   getUser: '/onboarding/users/:externalCustomerId',
+  /** DELETE: remove the user and release every number they hold. */
+  deleteUser: '/onboarding/users/:externalCustomerId',
 } as const;
