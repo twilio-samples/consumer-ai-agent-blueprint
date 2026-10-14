@@ -50,6 +50,10 @@ src/
         paths.ts                   route paths (shared with scripts)
     functions/
       place-outbound-call/index.ts POST /functions/place-outbound-call (+ /status callback)
+    onboarding/                    user onboarding checks → docs/onboarding/
+      new-user.ts, verify-otp.ts, resend-otp.ts, get-user.ts
+      .utils/checks/               lookup.ts (line type, identity match, SIM swap), possession.ts, device-intelligence.ts
+  db/                              SQLite (node:sqlite): connection, migrations, onboarding_users repository
   scripts/
     provision-twiml-app.ts         idempotent TwiML App create/update
 ```
@@ -60,8 +64,8 @@ src/
 npm install
 cp .env.example .env               # fill in credentials + TWILIO_VOICE_PUBLIC_DOMAIN
 ngrok http 8000                    # or any HTTPS tunnel; put its host in TWILIO_VOICE_PUBLIC_DOMAIN
-npm run provision -- --configure-number   # creates the TwiML App, sets the number's Voice URL to /twiml
-# add the printed TWILIO_TWIML_APP_SID to .env
+npm run provision -- --verify-brand "GTMI DEMO" --configure-number   # TwiML App + Verify Service + number Voice URL
+# add the printed TWILIO_TWIML_APP_SID and TWILIO_VERIFY_SERVICE_SID to .env
 npm run dev
 ```
 
@@ -85,6 +89,13 @@ The call's answer URL is `/twiml?<params>`, so once a human answers, an outbound
 - **Answering machine:** the default handler hangs up silently. To change that, call `setAnsweringMachineHandler()` from `src/index.ts` before startup (example in [answering-machine.ts](src/custom-routes/conference/.utils/answering-machine.ts)). For voicemail drops, use `OUTBOUND_AMD_MODE=DetectMessageEnd`.
 - **Call progress** (`initiated`, `ringing`, `answered`, `completed`, `busy`, `no-answer`, `failed`) is logged by `/functions/place-outbound-call/status`.
 - **Auth:** this endpoint isn't called by Twilio, so it requires `Authorization: Bearer <FUNCTIONS_API_KEY>`. If the key is unset, it returns 503.
+
+## Onboarding
+
+Phone-number checks for trial and full-access users. The outcomes are stored in SQLite, and access decisions are left to consumers.
+
+- API and flow: [docs/onboarding/README.md](docs/onboarding/README.md)
+- TODOs: [docs/todo.md](docs/todo.md) · Provisioning: [docs/provisioning.md](docs/provisioning.md) · Twilio approvals: [docs/twilio-approvals.md](docs/twilio-approvals.md)
 
 ## Using call params in the agent
 

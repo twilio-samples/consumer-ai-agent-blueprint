@@ -1,0 +1,95 @@
+# Onboarding
+
+Runs identity, possession and fraud checks on a user's phone number and **stores what happened**.
+
+- It does **not** decide access. Consumers read the stored record and decide later.
+- Callers: the external AI (or any backend). All routes need `Authorization: Bearer <FUNCTIONS_API_KEY>`.
+- Detail: [checks.md](checks.md) · [data-model.md](data-model.md)
+
+## Tiers
+
+| Tier | Checks run | Skipped |
+|---|---|---|
+| `trial` | line type, possession (OTP) | ownership, SIM swap, device intel |
+| `full` | line type, possession, ownership, SIM swap | device intel (not implemented) |
+
+## Flow
+
+1. `POST /onboarding/new-user`: stores the record, runs Lookup, sends the OTP. Returns `201`.
+2. The user receives a code (SMS or voice call).
+3. `POST /onboarding/verify-otp`: possession becomes `approved`, or stays `pending` if the code was wrong.
+4. Optional: `POST /onboarding/resend-otp` if the user didn't get the code.
+5. Any time: `GET /onboarding/users/:externalCustomerId` reads the outcome.
+
+## Endpoints
+
+### `POST /onboarding/new-user`
+
+```json
+{
+  "externalCustomerId": "cust_123",
+  "phoneNumber": "+13125550123",
+  "tier": "full",
+  "termsVersion": "2026-10-01",
+  "termsAcceptedAt": "2026-10-13T17:00:00Z",
+  "otpChannel": "sms",
+  "identity": {
+    "firstName": "Sam", "lastName": "Lee",
+    "addressLine1": "1 Main St", "addressLine2": "Apt 2",
+    "city": "Chicago", "state": "IL", "postalCode": "60610", "countryCode": "US",
+    "nationalId": "…", "dateOfBirth": "1990-01-02"
+  }
+}
+```
+
+- Required: `externalCustomerId`, `phoneNumber` (E.164), `tier`, `termsVersion`, `termsAcceptedAt`.
+- Optional:
+  - `otpChannel` (`sms` | `call`, default `sms`)
+  - `identity`, where every field is optional
+  - `deviceIntelligenceToken`, reserved for later
+- Responses:
+  - `201` created / `200` updated: `{ "status": "accepted", "user": { … } }`
+  - `400` invalid input or invalid number: `{ "status": "failed", … }`
+  - `502` Twilio error / `500` storage error / `503` not configured: `{ "status": "failed", … }`
+
+### `POST /onboarding/verify-otp`
+
+```json
+{ "externalCustomerId": "cust_123", "code": "123456" }
+```
+
+- `200` returns the updated user. Check `user.checks.possession.status`.
+- A wrong code returns `200` with status still `pending`. Twilio Verify enforces the attempt limits.
+- `404` unknown customer.
+
+### `POST /onboarding/resend-otp`
+
+```json
+{ "externalCustomerId": "cust_123", "otpChannel": "call" }
+```
+
+- `otpChannel` is optional; it defaults to the last channel used.
+- `409` if possession is already approved.
+
+### `GET /onboarding/users/:externalCustomerId`
+
+- Returns the stored record, plus `expired: true|false`.
+
+## Re-posting the same customer
+
+- Updates the existing row. It never creates a duplicate.
+- A tier change (e.g. trial → full) resets `expiresAt`.
+- A possession check that's already `approved` is kept if the phone number is unchanged. Otherwise a new OTP is sent.
+- The same phone number under different customer IDs is allowed.
+
+## Personal data
+
+- `identity` is sent to Twilio and **never stored or logged**.
+- What is stored: match levels, the summary score, and the **names** of the fields supplied.
+- Logs redact `identity`, `nationalId`, `dateOfBirth` and address lines, and mask phone numbers.
+
+## Setup
+
+- `npm run provision -- --verify-brand "GTMI DEMO"` creates the Verify Service.
+- Set `TWILIO_VERIFY_SERVICE_SID` (printed by the script), `ONBOARDING_TTL_DAYS` and `DB_PATH`.
+- What Twilio must approve per check: [../twilio-approvals.md](../twilio-approvals.md)

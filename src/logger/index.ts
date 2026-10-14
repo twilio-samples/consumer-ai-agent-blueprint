@@ -48,6 +48,13 @@ const options: LoggerOptions = {
       '*.apiSecret',
       'req.headers.authorization',
       'req.headers["x-twilio-signature"]',
+      // Onboarding identity inputs (sent to Twilio, never logged or stored)
+      'identity',
+      '*.identity',
+      '*.nationalId',
+      '*.dateOfBirth',
+      '*.addressLine1',
+      '*.addressLine2',
     ],
     censor: '[REDACTED]',
   },

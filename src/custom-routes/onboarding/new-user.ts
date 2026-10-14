@@ -1,0 +1,140 @@
+/**
+ * POST /onboarding/new-user - accept a user, run checks, store the outcome.
+ *
+ *   trial: line type + OTP sent (possession pending); everything else skipped
+ *   full:  line type + identity match + SIM swap + OTP sent; device intel skipped
+ *
+ * Inline: the Lookup checks (one request) and the OTP send (~1-2s total).
+ * Possession completes later via /onboarding/verify-otp.
+ *
+ * Re-posting the same externalCustomerId updates the record:
+ *   - tier change (e.g. trial -> full) resets expires_at
+ *   - an approved possession is kept if the phone number is unchanged
+ *
+ * Response: 201 { status: "accepted", user } once stored, or an error status
+ * with { status: "failed" } if the input was invalid or couldn't be stored.
+ */
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { onboardingUsers } from '../../db/onboarding-users.js';
+import { createChildLogger } from '../../logger/index.js';
+import type { RouteContext } from '../types.js';
+import { runDeviceIntelligenceCheck } from './.utils/checks/device-intelligence.js';
+import { runLookupChecks } from './.utils/checks/lookup.js';
+import { sendOtp } from './.utils/checks/possession.js';
+import { ONBOARDING_PATHS } from './.utils/paths.js';
+import { toResponse } from './.utils/serialize.js';
+import type { CheckStatus, OnboardingUser } from './.utils/types.js';
+import { formatIssues, newUserSchema } from './.utils/validation.js';
+
+const log = createChildLogger('onboarding-new-user');
+
+export function registerNewUserRoute(app: FastifyInstance, { config, twilioClient }: RouteContext): void {
+  app.post(
+    ONBOARDING_PATHS.newUser,
+    { config: { requireApiKey: true } },
+    async (request: FastifyRequest<{ Body: unknown }>, reply) => {
+      const parsed = newUserSchema.safeParse(request.body);
+      if (!parsed.success) {
+        return reply.code(400).send({ status: 'failed', error: 'invalid_request', issues: formatIssues(parsed.error) });
+      }
+      const input = parsed.data;
+      const { externalCustomerId, phoneNumber, tier } = input;
+      const verifyServiceSid = config.onboarding.verifyServiceSid;
+      if (!verifyServiceSid) {
+        return reply.code(503).send({ status: 'failed', error: 'TWILIO_VERIFY_SERVICE_SID is not configured' });
+      }
+
+      const existing = onboardingUsers.get(externalCustomerId);
+      const now = new Date();
+      log.info(
+        { externalCustomerId, phoneNumber, tier, existing: !!existing, previousTier: existing?.tier },
+        'Onboarding request received',
+      );
+
+      // --- Lookup (line type, ownership, SIM swap) ----------------------------
+      let lookup;
+      try {
+        lookup = await runLookupChecks(twilioClient, phoneNumber, tier, input.identity);
+      } catch (err) {
+        log.error({ err, externalCustomerId }, 'Lookup request failed');
+        return reply.code(502).send({ status: 'failed', error: 'lookup_failed', message: (err as Error).message });
+      }
+      if (!lookup.valid) {
+        return reply.code(400).send({
+          status: 'failed',
+          error: 'invalid_phone_number',
+          validationErrors: lookup.details.lookup?.validationErrors,
+        });
+      }
+
+      // --- Possession (OTP) ---------------------------------------------------
+      const keepApprovedPossession =
+        existing?.possessionStatus === 'approved' && existing.phoneNumber === phoneNumber;
+      let possessionStatus: CheckStatus;
+      let possessionDetails;
+      if (keepApprovedPossession) {
+        possessionStatus = 'approved';
+        possessionDetails = existing.checkDetails.possession;
+        log.info({ externalCustomerId }, 'Possession already approved for this number - not resending OTP');
+      } else {
+        try {
+          const outcome = await sendOtp(twilioClient, verifyServiceSid, phoneNumber, input.otpChannel);
+          possessionStatus = outcome.status;
+          possessionDetails = outcome.details;
+        } catch (err) {
+          log.error({ err, externalCustomerId }, 'OTP send failed');
+          return reply.code(502).send({ status: 'failed', error: 'otp_send_failed', message: (err as Error).message });
+        }
+      }
+
+      const deviceIntel = runDeviceIntelligenceCheck(tier, input.deviceIntelligenceToken);
+
+      // --- Persist --------------------------------------------------------------
+      // TTL resets on create and on any tier change (e.g. trial -> full upgrade).
+      const resetExpiry = !existing || existing.tier !== tier;
+      const expiresAt = resetExpiry
+        ? new Date(now.getTime() + config.onboarding.ttlDays * 24 * 60 * 60 * 1000).toISOString()
+        : existing.expiresAt;
+
+      const user: OnboardingUser = {
+        externalCustomerId,
+        phoneNumber,
+        tier,
+        possessionStatus,
+        ownershipStatus: lookup.ownershipStatus,
+        simSwapStatus: lookup.simSwapStatus,
+        deviceIntelStatus: deviceIntel.status,
+        lineType: lookup.lineType,
+        lineTypeCarrier: lookup.lineTypeCarrier,
+        checkDetails: { ...lookup.details, possession: possessionDetails, deviceIntel: deviceIntel.details },
+        termsVersion: input.termsVersion,
+        termsAcceptedAt: input.termsAcceptedAt,
+        createdAt: existing?.createdAt ?? now.toISOString(),
+        updatedAt: now.toISOString(),
+        expiresAt,
+      };
+
+      try {
+        onboardingUsers.upsert(user);
+      } catch (err) {
+        log.error({ err, externalCustomerId }, 'Failed to store onboarding record');
+        return reply.code(500).send({ status: 'failed', error: 'storage_failed' });
+      }
+
+      log.info(
+        {
+          externalCustomerId,
+          tier,
+          possession: user.possessionStatus,
+          ownership: user.ownershipStatus,
+          simSwap: user.simSwapStatus,
+          deviceIntel: user.deviceIntelStatus,
+          lineType: user.lineType,
+          expiryReset: resetExpiry,
+        },
+        existing ? 'Onboarding record updated' : 'Onboarding record created',
+      );
+      return reply.code(existing ? 200 : 201).send({ status: 'accepted', user: toResponse(user) });
+    },
+  );
+}

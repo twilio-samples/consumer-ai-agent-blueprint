@@ -24,6 +24,14 @@ export interface AppConfig {
   functionsApiKey?: string;
   /** Outbound answering machine detection. */
   outboundAmd: OutboundAmdConfig;
+  onboarding: OnboardingConfig;
+}
+
+export interface OnboardingConfig {
+  /** Verify Service used for OTPs (created by `npm run provision`). Routes return 503 if unset. */
+  verifyServiceSid?: string;
+  /** Record lifetime in days; reset on create and on tier change. */
+  ttlDays: number;
 }
 
 /**
@@ -68,6 +76,18 @@ export function loadAppConfig(): AppConfig {
     disableSignatureValidation: process.env.DISABLE_TWILIO_SIGNATURE_VALIDATION === 'true',
     functionsApiKey: process.env.FUNCTIONS_API_KEY?.trim() || undefined,
     outboundAmd: loadOutboundAmdConfig(),
+    onboarding: loadOnboardingConfig(),
+  };
+}
+
+function loadOnboardingConfig(): OnboardingConfig {
+  const ttlDays = Number(process.env.ONBOARDING_TTL_DAYS ?? 90);
+  if (!Number.isInteger(ttlDays) || ttlDays < 1) {
+    throw new Error('Invalid ONBOARDING_TTL_DAYS: expected a positive integer');
+  }
+  return {
+    verifyServiceSid: process.env.TWILIO_VERIFY_SERVICE_SID?.trim() || undefined,
+    ttlDays,
   };
 }
 
