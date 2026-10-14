@@ -7,7 +7,10 @@
  *
  * Default policy:
  *   - DENY if the customer has no onboarding record (`no_onboarding_record`)
- *   - otherwise ALLOW, noting gaps (`onboarding_expired`, `possession_not_approved`)
+ *   - DENY if the onboarding record has expired (`onboarding_expired`)
+ *   - DENY on-behalf-of unless possession (OTP) is approved - the agent will
+ *     present the customer's own number (`possession_not_approved`)
+ *   - otherwise ALLOW, noting gaps (`possession_not_approved`)
  *     so the audit trail shows what a stricter policy would have seen.
  * Replace it with `setAuthorityPolicy()`:
  *
@@ -67,13 +70,14 @@ function signalsFor(onboarding: OnboardingUser | undefined): Record<string, unkn
 }
 
 /**
- * Default: deny customers who were never onboarded; otherwise allow, but flag
- * what a stricter policy would care about.
+ * Default: deny customers who were never onboarded or whose onboarding has
+ * expired; otherwise allow, but flag what a stricter policy would care about.
  */
-const defaultPolicy: AuthorityPolicy = ({ onboarding }) => {
+const defaultPolicy: AuthorityPolicy = ({ type, onboarding }) => {
   if (!onboarding) return deny('no_onboarding_record');
+  if (new Date(onboarding.expiresAt) <= new Date()) return deny('onboarding_expired');
+  if (type === 'on-behalf-of' && onboarding.possessionStatus !== 'approved') return deny('possession_not_approved');
   const notes: string[] = [];
-  if (new Date(onboarding.expiresAt) <= new Date()) notes.push('onboarding_expired');
   if (onboarding.possessionStatus !== 'approved') notes.push('possession_not_approved');
   return allow(...notes);
 };

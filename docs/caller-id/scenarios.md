@@ -1,21 +1,15 @@
 # Scenarios
 
-## 1. On behalf of (not implemented)
+## 1. On behalf of
 
-- **Idea:** the business sees the customer's own mobile number, through a Twilio Verified Caller ID.
-- **Callbacks** go straight to the customer. The agent isn't involved.
-- **Planned flow:**
-  - Request validation. Twilio returns a 6-digit code.
-  - The customer sees the code.
-  - Twilio calls the customer from +1 415-723-4000 (English only), and the customer types the code on the keypad.
-  - A status callback reports `success` or `failed`.
-- **TTL:** Twilio has no auto-expiry, so we'd store `expires_at` and delete the caller ID with a background job.
-- **Open questions:**
-  - **Two caller IDs.** Use the customer's number for calls to businesses, but a Twilio number for escalation calls to the customer, who can't be called from their own number. That's why `target` exists.
-  - **The PDF's scenario 3 text** has the agent *say* the customer's number aloud, which is different from presenting it as the caller ID. Both need confirming.
-  - **B attestation by default** (Twilio vouches for the account, not the number). A attestation goes through Twilio sales.
-  - **Pre-checks:** Reassigned Number and SIM Swap. SIM Swap isn't enabled on this account.
-  - **"Calling from the business phone number"** is mentioned in the PDF, but the meaning is unclear.
+- **Idea:** the business sees the customer's own number, so callbacks go straight to the customer.
+- **Security model:** maximum security:
+  - possession must be approved
+  - the number is verified on the Twilio account by a call to the customer
+  - the verification lasts a limited time and is removed when it expires
+- **Friction:** this adds friction for consumers. Alternative approaches are available through your Twilio sales team.
+- **Only for calling businesses** (`target: business`).
+- Full detail: [on-behalf-of.md](on-behalf-of.md)
 
 ## 2. Business with proxy (leased)
 
@@ -38,8 +32,16 @@
 
 ## 4. Unique (dedicated)
 
-- **One number per customer**, taken from a pre-bought reserve on first request. The same number is returned on every later request.
-- **Inbound calls** to an assigned dedicated number route to the owner's agent.
-- **An empty reserve** returns `503 dedicated_reserve_exhausted`. Buying on demand is a TODO.
-- **Release:** `POST /caller-id/release` with `type: "unique"` returns the number to the reserve. See [release.md](release.md).
-- **Not covered yet:** releasing automatically when the customer's onboarding record expires. It's in [../todo.md](../todo.md).
+- **One number per customer, bought on demand.** There's no pre-bought pool; it starts at 0 and grows with customers.
+  - First request: buy a US local voice number, point its Voice URL at `/twiml`, and assign it to the customer.
+  - Every later request returns the same number.
+- **Simultaneous first requests** for the same customer share one purchase, so they never buy two numbers.
+- **Area code:** set `CALLER_ID_DEDICATED_AREA_CODE` to prefer one. If unset, any US number.
+- **Inbound calls** to the customer's number route to their agent.
+- **Cost:** each customer's number is billed monthly until released.
+- **Release:** `POST /caller-id/release` with `type: "unique"` **releases the number from the Twilio account** and retires it. The customer's next request buys a new number. See [release.md](release.md).
+- **Failures:** the request returns `502` with one of:
+  - `no_numbers_available`
+  - `number_search_failed`
+  - `number_purchase_failed`
+- **Not covered yet:** releasing automatically when onboarding expires. See [../todo.md](../todo.md).

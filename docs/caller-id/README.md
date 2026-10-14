@@ -8,6 +8,7 @@ Decides **which number the AI calls from** when it acts for an **external custom
 ## Docs
 
 - [selection.md](selection.md): `POST /caller-id/selection` and validate-authority
+- [on-behalf-of.md](on-behalf-of.md): scenario 1, verifying the customer's own number
 - [release.md](release.md): `POST /caller-id/release`
 - [scenarios.md](scenarios.md): the 4 scenarios in depth, including open questions
 - [routing.md](routing.md): how `/twiml` binds calls and routes callbacks
@@ -18,15 +19,16 @@ Decides **which number the AI calls from** when it acts for an **external custom
 
 | # | `type` | Number the business sees | Callback goes to | Status |
 |---|---|---|---|---|
-| 1 | `on-behalf-of` | The customer's own verified number | The customer | **Not implemented**: `501` |
+| 1 | `on-behalf-of` | The customer's own number, verified on the account | The customer | ✅ |
 | 2 | `business-with-proxy` | Leased per (customer, business) | The customer's agent | ✅ |
 | 3 | `business-one-way` | Shared pool, never blocked | The shared-number message | ✅ |
-| 4 | `unique` | Dedicated to the customer | The customer's agent | ✅ |
+| 4 | `unique` | Dedicated to the customer, bought on first request | The customer's agent | ✅ |
 
 ## Lifecycle
 
 ```
-POST /caller-id/selection ─► validate-authority ─► pick a number ─► audit (granted / denied / error)
+POST /caller-id/selection ─► validate-authority ─► pick a number ─► audit (granted / denied / error / pending_verification)
+          │ (on-behalf-of: 202 pending until the customer completes Twilio's verification call)
           │ { selectionId, callerId, leaseId? }
           ▼
 POST /functions/place-outbound-call  { selectionId, to }   ─► audit (outbound_call_attempts)
@@ -35,7 +37,8 @@ POST /functions/place-outbound-call  { selectionId, to }   ─► audit (outboun
           ▼
 (scenario 2) the business calls back ─► the same customer's agent ─► can bridge the user in
           ▼
-POST /caller-id/release ─► leases released / dedicated number back to reserve ─► audit (released)
+POST /caller-id/release ─► leases released / dedicated number released from Twilio /
+                          verified caller ID removed from the account ─► audit (released)
 ```
 
 ## Pools
@@ -44,9 +47,10 @@ POST /caller-id/release ─► leases released / dedicated number back to reserv
 |---|---|---|---|
 | Leased | `leased_pool_numbers` + `leases` | Yes, per (customer, business), until the lease ends | Release, TTL expiry |
 | One-way | `one_way_pool_numbers` | No | n/a |
-| Dedicated | `dedicated_numbers` | Yes, until released | Release |
+| Dedicated | `dedicated_numbers` | Yes, bought on demand and kept until released | Release (the number is released from Twilio) |
+| Verified caller IDs | `verified_caller_ids` | The customer's own number, for the TTL | Release, TTL expiry |
 
-Fill the pools with `npm run provision:pool`; see [../provisioning.md](../provisioning.md).
+Fill the leased and one-way pools with `npm run provision:pool`; see [../provisioning.md](../provisioning.md). Dedicated numbers aren't pooled; they're bought when first requested.
 
 ## Known limitation
 

@@ -6,14 +6,18 @@
  *   { "externalCustomerId": "cust_123", "businessNumber": "+1312..." }    one business's lease
  *   { "externalCustomerId": "cust_123", "leaseId": "LS..." }              one lease
  *   { "externalCustomerId": "cust_123", "type": "unique" }                only their dedicated number
+ *   { "externalCustomerId": "cust_123", "type": "on-behalf-of" }          only their verified caller ID
  *
  * What "release" means per scenario:
  *   business-with-proxy - active leases -> `released`; callbacks stop routing
  *                         immediately and the number is free for that business again
- *   unique              - dedicated number -> back to the `reserved` pool,
- *                         unassigned; inbound calls to it stop reaching this agent
+ *   unique              - dedicated number -> RELEASED FROM THE TWILIO ACCOUNT
+ *                         and retired (it was bought for this customer); inbound
+ *                         calls to it stop reaching this agent
+ *   on-behalf-of        - the customer's verified caller ID is removed from the
+ *                         Twilio account now (kept on the account only if another
+ *                         customer still relies on the same number)
  *   business-one-way    - nothing to release (numbers are never held)
- *   on-behalf-of        - not implemented (no verified caller IDs exist yet)
  *
  * Every released number is written to the audit trail (`caller_id_selections`,
  * outcome `released`) with a `releaseId` per row. Releasing nothing is not an
@@ -21,18 +25,21 @@
  */
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { dedicatedNumbers, leasedPool, selections } from '../../../db/caller-id-inventory.js';
+import { leasedPool, selections, verifiedCallerIds } from '../../../db/caller-id-inventory.js';
 import { createChildLogger } from '../../../logger/index.js';
-import type { CustomRouteModule } from '../../types.js';
+import type { CustomRouteModule, RouteContext } from '../../types.js';
+import { CALLER_ID_PATHS } from '../.utils/paths.js';
+import { releaseDedicated } from '../.utils/dedicated-number.js';
+import { removeCallerId } from '../.utils/verified-caller-id.js';
 
 const log = createChildLogger('caller-id-release');
 
-export const CALLER_ID_RELEASE_PATH = '/caller-id/release';
+export const CALLER_ID_RELEASE_PATH = CALLER_ID_PATHS.release;
 
 const E164 = /^\+[1-9]\d{6,14}$/;
 
 /** Scenarios that can hold a number for a customer. */
-const RELEASABLE_TYPES = ['business-with-proxy', 'unique'] as const;
+const RELEASABLE_TYPES = ['business-with-proxy', 'unique', 'on-behalf-of'] as const;
 
 const requestSchema = z
   .object({
@@ -44,7 +51,7 @@ const requestSchema = z
   })
   .strict()
   // Lease filters only make sense for leases.
-  .refine((b) => !(b.type === 'unique' && (b.businessNumber || b.leaseId)), {
+  .refine((b) => !(b.type && b.type !== 'business-with-proxy' && (b.businessNumber || b.leaseId)), {
     message: 'businessNumber / leaseId only apply to business-with-proxy',
   });
 
@@ -54,9 +61,11 @@ interface ReleasedItem {
   phoneNumber: string;
   leaseId?: string;
   businessNumber?: string;
+  /** on-behalf-of and unique: what happened on the Twilio account. */
+  accountRemoval?: string;
 }
 
-function registerRoute(app: FastifyInstance): void {
+function registerRoute(app: FastifyInstance, { twilioClient }: RouteContext): void {
   app.post(
     CALLER_ID_RELEASE_PATH,
     { config: { requireApiKey: true } },
@@ -101,20 +110,53 @@ function registerRoute(app: FastifyInstance): void {
         }
 
         if (!scope || scope === 'unique') {
-          const phoneNumber = dedicatedNumbers.release(externalCustomerId);
-          if (phoneNumber) {
+          const dedicated = await releaseDedicated(twilioClient, externalCustomerId);
+          if (dedicated) {
             const record = selections.record({
               externalCustomerId,
               type: 'unique',
               target: 'business',
-              destination: phoneNumber,
+              destination: dedicated.phoneNumber,
               outcome: 'released',
-              callerId: phoneNumber,
+              callerId: dedicated.phoneNumber,
               leaseId: null,
               authority: {},
-              reason: reason ?? 'released_by_request',
+              reason: `${reason ?? 'released_by_request'}:${dedicated.outcome}`,
             });
-            released.push({ releaseId: record.selectionId, type: 'unique', phoneNumber });
+            released.push({
+              releaseId: record.selectionId,
+              type: 'unique',
+              phoneNumber: dedicated.phoneNumber,
+              accountRemoval: dedicated.outcome,
+            });
+          }
+        }
+
+        if (!scope || scope === 'on-behalf-of') {
+          const verified = verifiedCallerIds.get(externalCustomerId);
+          // Pending verifications are closed too, so a late success can't re-verify.
+          if (verified && (verified.status === 'verified' || verified.status === 'pending')) {
+            const accountRemoval =
+              verified.status === 'verified'
+                ? await removeCallerId(twilioClient, verified)
+                : (verifiedCallerIds.markRemoved(externalCustomerId, 'released_while_pending'), 'not_on_account');
+            const record = selections.record({
+              externalCustomerId,
+              type: 'on-behalf-of',
+              target: 'business',
+              destination: verified.phoneNumber,
+              outcome: 'released',
+              callerId: verified.phoneNumber,
+              leaseId: null,
+              authority: {},
+              reason: `${reason ?? 'released_by_request'}:${accountRemoval}`,
+            });
+            released.push({
+              releaseId: record.selectionId,
+              type: 'on-behalf-of',
+              phoneNumber: verified.phoneNumber,
+              accountRemoval,
+            });
           }
         }
       } catch (err) {
@@ -133,7 +175,7 @@ function registerRoute(app: FastifyInstance): void {
 
 export const callerIdReleaseRoutes: CustomRouteModule = {
   name: 'caller-id-release',
-  register(app) {
-    registerRoute(app);
+  register(app, ctx) {
+    registerRoute(app, ctx);
   },
 };

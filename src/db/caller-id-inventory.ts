@@ -5,6 +5,7 @@
  *   dedicated     - scenario 4 one-number-per-customer
  *   selections    - audit trail of every /caller-id/selection request
  *   callAttempts  - every place-outbound-call invocation, tied to its selection
+ *   verifiedCallerIds - scenario 1: customer numbers verified as Twilio caller IDs
  *
  * Writes that must not race (lease allocation, dedicated assignment) run in a
  * single SQLite transaction. node:sqlite is synchronous, so a transaction can't
@@ -27,8 +28,6 @@ function inTransaction<T>(db: DatabaseSync, fn: () => T): T {
     throw err;
   }
 }
-
-export type PoolName = 'leased' | 'one-way' | 'dedicated';
 
 export interface PoolNumberInput {
   phoneNumber: string;
@@ -319,61 +318,57 @@ export const oneWayPool = {
 
 // --- Scenario 4: dedicated numbers ----------------------------------------------
 
-export type DedicatedAssignment =
-  | { outcome: 'existing' | 'assigned'; phoneNumber: string; assignedAt: string }
-  | { outcome: 'reserve_exhausted' };
+export interface DedicatedNumber {
+  phoneNumber: string;
+  phoneSid: string;
+  externalCustomerId: string;
+  assignedAt: string;
+}
 
+/**
+ * Scenario 4. Numbers are bought on demand and recorded straight as
+ * `assigned`; release retires them (they're released from Twilio too).
+ * `reserved` is kept in the schema for rows created before on-demand buying.
+ */
 export const dedicatedNumbers = {
-  addReserved({ phoneNumber, phoneSid, areaCode }: PoolNumberInput): void {
+  /** Record a just-purchased number as owned by a customer. Returns assigned_at. */
+  addAssigned({ phoneNumber, phoneSid, areaCode, externalCustomerId }: PoolNumberInput & { externalCustomerId: string }): string {
     const now = nowIso();
     getDb()
       .prepare(
-        `INSERT INTO dedicated_numbers (phone_number, phone_sid, status, area_code, created_at, updated_at)
-         VALUES (?, ?, 'reserved', ?, ?, ?)
-         ON CONFLICT (phone_number) DO NOTHING`,
+        `INSERT INTO dedicated_numbers
+           (phone_number, phone_sid, status, external_customer_id, area_code, assigned_at, created_at, updated_at)
+         VALUES (?, ?, 'assigned', ?, ?, ?, ?, ?)`,
       )
-      .run(phoneNumber, phoneSid, areaCode ?? null, now, now);
+      .run(phoneNumber, phoneSid, externalCustomerId, areaCode ?? null, now, now, now);
+    return now;
   },
 
-  /** The customer's dedicated number, assigning one from the reserve if they have none. */
-  getOrAssign(externalCustomerId: string): DedicatedAssignment {
-    const db = getDb();
-    return inTransaction(db, () => {
-      const existing = db
-        .prepare(`SELECT phone_number, assigned_at FROM dedicated_numbers WHERE external_customer_id = ? AND status = 'assigned'`)
-        .get(externalCustomerId) as { phone_number: string; assigned_at: string } | undefined;
-      if (existing) return { outcome: 'existing', phoneNumber: existing.phone_number, assignedAt: existing.assigned_at };
-
-      const reserved = db
-        .prepare(`SELECT phone_number FROM dedicated_numbers WHERE status = 'reserved' ORDER BY created_at ASC LIMIT 1`)
-        .get() as { phone_number: string } | undefined;
-      if (!reserved) return { outcome: 'reserve_exhausted' };
-
-      const now = nowIso();
-      db.prepare(
-        `UPDATE dedicated_numbers SET status = 'assigned', external_customer_id = ?, assigned_at = ?, updated_at = ? WHERE phone_number = ?`,
-      ).run(externalCustomerId, now, now, reserved.phone_number);
-      return { outcome: 'assigned', phoneNumber: reserved.phone_number, assignedAt: now };
-    });
+  /** The customer's current dedicated number, if any. */
+  getAssigned(externalCustomerId: string): DedicatedNumber | undefined {
+    const row = getDb()
+      .prepare(
+        `SELECT phone_number, phone_sid, external_customer_id, assigned_at FROM dedicated_numbers
+         WHERE external_customer_id = ? AND status = 'assigned'`,
+      )
+      .get(externalCustomerId) as Record<string, string> | undefined;
+    return row
+      ? {
+          phoneNumber: row.phone_number!,
+          phoneSid: row.phone_sid!,
+          externalCustomerId: row.external_customer_id!,
+          assignedAt: row.assigned_at!,
+        }
+      : undefined;
   },
 
-  /**
-   * Return a customer's dedicated number to the reserve so it can be assigned
-   * to someone else. Returns the number released, or undefined if they had none.
-   */
-  release(externalCustomerId: string): string | undefined {
-    const db = getDb();
-    return inTransaction(db, () => {
-      const row = db
-        .prepare(`SELECT phone_number FROM dedicated_numbers WHERE external_customer_id = ? AND status = 'assigned'`)
-        .get(externalCustomerId) as { phone_number: string } | undefined;
-      if (!row) return undefined;
-      db.prepare(
-        `UPDATE dedicated_numbers SET status = 'reserved', external_customer_id = NULL, assigned_at = NULL, updated_at = ?
-         WHERE phone_number = ?`,
-      ).run(nowIso(), row.phone_number);
-      return row.phone_number;
-    });
+  /** Mark a number retired and free its customer slot (UNIQUE external_customer_id). */
+  retire(phoneNumber: string): void {
+    getDb()
+      .prepare(
+        `UPDATE dedicated_numbers SET status = 'retired', external_customer_id = NULL, updated_at = ? WHERE phone_number = ?`,
+      )
+      .run(nowIso(), phoneNumber);
   },
 
   /** Inbound routing: which customer (if any) owns this dedicated number. */
@@ -397,7 +392,7 @@ export interface SelectionRecord {
   type: string;
   target: string;
   destination: string;
-  outcome: 'granted' | 'denied' | 'error' | 'released';
+  outcome: 'granted' | 'denied' | 'error' | 'released' | 'pending_verification';
   callerId: string | null;
   leaseId: string | null;
   authority: Record<string, unknown>;
@@ -528,5 +523,145 @@ export const callAttempts = {
       createdAt: r.created_at!,
       updatedAt: r.updated_at!,
     }));
+  },
+};
+
+// --- Scenario 1: verified caller IDs ---------------------------------------------
+
+export type VerifiedCallerIdStatus = 'pending' | 'verified' | 'failed' | 'removed';
+
+export interface VerifiedCallerId {
+  externalCustomerId: string;
+  phoneNumber: string;
+  status: VerifiedCallerIdStatus;
+  outgoingCallerIdSid: string | null;
+  validationCallSid: string | null;
+  validationCode: string | null;
+  requestedAt: string;
+  verifiedAt: string | null;
+  expiresAt: string | null;
+  removedAt: string | null;
+  lastError: string | null;
+  /** False until a selection is granted after the latest verification. */
+  grantedSinceVerified: boolean;
+  updatedAt: string;
+}
+
+function verifiedFromRow(r: Record<string, string | null>): VerifiedCallerId {
+  return {
+    externalCustomerId: r.external_customer_id!,
+    phoneNumber: r.phone_number!,
+    status: r.status as VerifiedCallerIdStatus,
+    outgoingCallerIdSid: r.outgoing_caller_id_sid ?? null,
+    validationCallSid: r.validation_call_sid ?? null,
+    validationCode: r.validation_code ?? null,
+    requestedAt: r.requested_at!,
+    verifiedAt: r.verified_at ?? null,
+    expiresAt: r.expires_at ?? null,
+    removedAt: r.removed_at ?? null,
+    lastError: r.last_error ?? null,
+    grantedSinceVerified: Number(r.granted_since_verified) === 1,
+    updatedAt: r.updated_at!,
+  };
+}
+
+export const verifiedCallerIds = {
+  get(externalCustomerId: string): VerifiedCallerId | undefined {
+    const row = getDb().prepare('SELECT * FROM verified_caller_ids WHERE external_customer_id = ?').get(externalCustomerId) as
+      | Record<string, string | null>
+      | undefined;
+    return row ? verifiedFromRow(row) : undefined;
+  },
+
+  /** Start (or restart) verification for a customer's number. */
+  markPending(externalCustomerId: string, phoneNumber: string, validationCallSid: string, validationCode: string): void {
+    const now = nowIso();
+    getDb()
+      .prepare(
+        `INSERT INTO verified_caller_ids
+           (external_customer_id, phone_number, status, validation_call_sid, validation_code, requested_at, updated_at)
+         VALUES (?, ?, 'pending', ?, ?, ?, ?)
+         ON CONFLICT (external_customer_id) DO UPDATE SET
+           phone_number = excluded.phone_number, status = 'pending',
+           outgoing_caller_id_sid = NULL, validation_call_sid = excluded.validation_call_sid,
+           validation_code = excluded.validation_code, requested_at = excluded.requested_at,
+           verified_at = NULL, expires_at = NULL, removed_at = NULL, last_error = NULL,
+           granted_since_verified = 0, updated_at = excluded.updated_at`,
+      )
+      .run(externalCustomerId, phoneNumber, validationCallSid, validationCode, now, now);
+  },
+
+  /**
+   * Verified (by callback, or adopted from an existing account caller ID). Sets/extends the TTL.
+   * `granted` = this call is a selection handing the number out (flags first use).
+   */
+  markVerified(
+    externalCustomerId: string,
+    phoneNumber: string,
+    outgoingCallerIdSid: string | null,
+    expiresAt: string,
+    granted = false,
+  ): void {
+    const now = nowIso();
+    getDb()
+      .prepare(
+        `INSERT INTO verified_caller_ids
+           (external_customer_id, phone_number, status, outgoing_caller_id_sid, requested_at, verified_at, expires_at,
+            granted_since_verified, updated_at)
+         VALUES (?, ?, 'verified', ?, ?, ?, ?, ?, ?)
+         ON CONFLICT (external_customer_id) DO UPDATE SET
+           phone_number = excluded.phone_number, status = 'verified',
+           outgoing_caller_id_sid = COALESCE(excluded.outgoing_caller_id_sid, outgoing_caller_id_sid),
+           validation_code = NULL, verified_at = COALESCE(verified_at, excluded.verified_at),
+           expires_at = excluded.expires_at, removed_at = NULL, last_error = NULL,
+           granted_since_verified = MAX(granted_since_verified, excluded.granted_since_verified),
+           updated_at = excluded.updated_at`,
+      )
+      .run(externalCustomerId, phoneNumber, outgoingCallerIdSid, now, now, expiresAt, granted ? 1 : 0, now);
+  },
+
+  /** Find the pending record a Twilio validation call belongs to. */
+  findByValidationCall(validationCallSid: string): VerifiedCallerId | undefined {
+    const row = getDb()
+      .prepare(`SELECT * FROM verified_caller_ids WHERE validation_call_sid = ?`)
+      .get(validationCallSid) as Record<string, string | null> | undefined;
+    return row ? verifiedFromRow(row) : undefined;
+  },
+
+  markFailed(externalCustomerId: string, error: string): void {
+    getDb()
+      .prepare(
+        `UPDATE verified_caller_ids SET status = 'failed', validation_code = NULL, last_error = ?, updated_at = ?
+         WHERE external_customer_id = ?`,
+      )
+      .run(error.slice(0, 500), nowIso(), externalCustomerId);
+  },
+
+  markRemoved(externalCustomerId: string, error?: string): void {
+    const now = nowIso();
+    getDb()
+      .prepare(
+        `UPDATE verified_caller_ids SET status = 'removed', removed_at = ?, last_error = ?, updated_at = ?
+         WHERE external_customer_id = ?`,
+      )
+      .run(now, error ?? null, now, externalCustomerId);
+  },
+
+  /** Verified records past their TTL (the sweeper removes them from Twilio). */
+  listExpired(): VerifiedCallerId[] {
+    const rows = getDb()
+      .prepare(`SELECT * FROM verified_caller_ids WHERE status = 'verified' AND expires_at <= ?`)
+      .all(nowIso()) as Record<string, string | null>[];
+    return rows.map(verifiedFromRow);
+  },
+
+  /** Is any customer still relying on this number as a verified caller ID? */
+  isInUseByOther(phoneNumber: string, exceptCustomerId: string): boolean {
+    return !!getDb()
+      .prepare(
+        `SELECT 1 FROM verified_caller_ids
+         WHERE phone_number = ? AND external_customer_id != ? AND status = 'verified' AND expires_at > ?`,
+      )
+      .get(phoneNumber, exceptCustomerId, nowIso());
   },
 };

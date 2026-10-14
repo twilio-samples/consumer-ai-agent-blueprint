@@ -23,6 +23,7 @@ import { customRoutes } from './custom-routes/index.js';
 import { createApiKeyValidator } from './custom-routes/common/.utils/api-key-auth.js';
 import { createTwilioSignatureValidator } from './custom-routes/common/.utils/twilio-signature.js';
 import { getCallContext } from './custom-routes/conference/index.js';
+import { removeExpired as removeExpiredCallerIds } from './custom-routes/caller-id/.utils/verified-caller-id.js';
 import { leasedPool } from './db/caller-id-inventory.js';
 import { createChildLogger, logger } from './logger/index.js';
 
@@ -116,15 +117,24 @@ async function main(): Promise<void> {
       : `You said: ${message}.`;
   });
 
-  // Expire business-with-proxy leases on a timer so callback routes close on time.
-  // Single-process only (same constraint as SQLite) - see docs/todo.md.
+  // Expire business-with-proxy leases and remove expired on-behalf-of caller IDs
+  // from the Twilio account. Single-process only (same constraint as SQLite).
+  let sweeping = false;
   const leaseSweeper = setInterval(() => {
-    try {
-      const expired = leasedPool.expireDue();
-      if (expired > 0) log.info({ expired }, 'Expired leases swept');
-    } catch (err) {
-      log.error({ err }, 'Lease sweep failed');
-    }
+    if (sweeping) return; // caller ID removal makes API calls; don't overlap runs
+    sweeping = true;
+    void (async () => {
+      try {
+        const expired = leasedPool.expireDue();
+        if (expired > 0) log.info({ expired }, 'Expired leases swept');
+        const removed = await removeExpiredCallerIds(twilioClient);
+        if (removed > 0) log.info({ removed }, 'Expired verified caller IDs removed');
+      } catch (err) {
+        log.error({ err }, 'Caller ID sweep failed');
+      } finally {
+        sweeping = false;
+      }
+    })();
   }, config.callerId.leaseSweepIntervalMs);
   leaseSweeper.unref();
 

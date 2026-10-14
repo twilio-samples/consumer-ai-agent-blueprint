@@ -25,7 +25,7 @@
  */
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { callAttempts, leasedPool, selections } from '../../../db/caller-id-inventory.js';
+import { callAttempts, leasedPool, selections, verifiedCallerIds } from '../../../db/caller-id-inventory.js';
 import { createChildLogger } from '../../../logger/index.js';
 import { publicUrl, type TwilioForm } from '../../common/.utils/twiml.js';
 import { extractCallParams } from '../../conference/.utils/call-params.js';
@@ -61,7 +61,12 @@ type SelectionCheck =
   | { ok: false; status: number; reason: string; externalCustomerId?: string; callerId?: string };
 
 /** May this selection be used to call `to` right now? */
-function checkSelection(selectionId: string, to: string, maxAgeSeconds: number): SelectionCheck {
+function checkSelection(
+  selectionId: string,
+  to: string,
+  maxAgeSeconds: number,
+  onBehalfOfVerification: 'required' | 'skip',
+): SelectionCheck {
   const selection = selections.get(selectionId);
   if (!selection) return { ok: false, status: 404, reason: 'selection_not_found' };
 
@@ -83,6 +88,17 @@ function checkSelection(selectionId: string, to: string, maxAgeSeconds: number):
       return { ok: false, status: 409, reason: 'lease_not_active', ...base };
     }
   }
+  // On-behalf-of presents the customer's own number: it must STILL be a
+  // verified caller ID (not released, expired or failed since the selection).
+  if (selection.type === 'on-behalf-of' && onBehalfOfVerification === 'required') {
+    const verified = verifiedCallerIds.get(selection.externalCustomerId);
+    const stillVerified =
+      verified?.status === 'verified' &&
+      verified.phoneNumber === selection.callerId &&
+      !!verified.expiresAt &&
+      new Date(verified.expiresAt) > new Date();
+    if (!stillVerified) return { ok: false, status: 409, reason: 'caller_id_not_verified', ...base };
+  }
   return { ok: true, callerId: selection.callerId, externalCustomerId: selection.externalCustomerId };
 }
 
@@ -102,7 +118,12 @@ function registerPlaceCallRoute(app: FastifyInstance, { config, twilioClient }: 
       const { selectionId, to } = parsed.data;
 
       // --- 1. Selection must authorise this call -------------------------------
-      const check = checkSelection(selectionId, to, config.callerId.selectionMaxAgeSeconds);
+      const check = checkSelection(
+        selectionId,
+        to,
+        config.callerId.selectionMaxAgeSeconds,
+        config.callerId.onBehalfOfVerification,
+      );
       if (!check.ok) {
         const attempt = callAttempts.record({
           selectionId,

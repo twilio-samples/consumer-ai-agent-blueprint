@@ -15,8 +15,9 @@ Two stores, both single-process and **demo only**.
 - **Opened at startup** by the onboarding module, so a broken schema fails fast.
 - **Repositories:** routes never write SQL directly.
   - `db/onboarding-users.ts`
-  - `db/caller-id-inventory.ts`, which holds `leasedPool`, `oneWayPool`, `dedicatedNumbers`, `selections` and `callAttempts`
-- **Transactions:** lease allocation, dedicated assignment and release each run in a single `BEGIN IMMEDIATE` transaction.
+  - `db/caller-id-inventory.ts`, which holds `leasedPool`, `oneWayPool`, `dedicatedNumbers`, `selections`, `callAttempts` and `verifiedCallerIds`
+- **Transactions:** lease allocation and lease release each run in a single `BEGIN IMMEDIATE` transaction.
+- **Dedicated numbers:** simultaneous purchases for the same customer are de-duplicated in memory. The UNIQUE `external_customer_id` is the database backstop: a losing purchase is released back to Twilio.
 
 ## Migrations
 
@@ -28,6 +29,7 @@ Two stores, both single-process and **demo only**.
 | 2 | `create_caller_id_inventory` | Pools, leases, dedicated numbers, `caller_id_selections` |
 | 3 | `caller_id_audit_allows_release` | `outcome = released` (rebuilds the audit table) |
 | 4 | `create_outbound_call_attempts` | `outbound_call_attempts`: every place-call, tied to its selection |
+| 5 | `create_verified_caller_ids` | `verified_caller_ids` (scenario 1); audit outcome `pending_verification` |
 
 - **Never edit a shipped migration.** Add a new version instead.
 - **Each migration runs in its own transaction** and rolls back on error.
@@ -45,7 +47,11 @@ Two stores, both single-process and **demo only**.
 
 ## Background jobs
 
-- **Lease sweeper** (`src/index.ts`): runs every `CALLER_ID_LEASE_SWEEP_INTERVAL_MS` (default 60s) and marks expired leases. Lease lookups also check expiry, so callbacks are cut off on time even between sweeps.
+- **Caller ID sweeper** (`src/index.ts`): runs every `CALLER_ID_LEASE_SWEEP_INTERVAL_MS` (default 60s). It:
+  - marks expired leases
+  - removes expired verified caller IDs from the Twilio account
+  - never overlaps a run that's still going
+- **Expiry is also checked at use time:** lease lookups and on-behalf-of calls check it themselves, so expiry takes effect on time even between sweeps.
 - **Cache sweeper:** every 5 minutes.
 
 ## Going to production

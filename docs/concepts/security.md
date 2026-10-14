@@ -49,7 +49,9 @@ Two kinds of caller, two kinds of auth, both **declared per route** and attached
 ## Abuse controls already in place
 
 - **Caller ID:**
-  - the default `validate-authority` policy denies customers who were never onboarded
+  - the default `validate-authority` policy denies customers who were never onboarded, or whose onboarding has expired
+  - on-behalf-of needs possession approved **and** the number verified on the account; it's time-limited and re-checked at call time
+  - dedicated numbers cost money per customer, and the same authority policy gates who can trigger a purchase
   - every grant, denial and release is audited
 - **Bridge:** never dials a number supplied in the request; it's always the onboarded number.
 - **Outbound calls:**

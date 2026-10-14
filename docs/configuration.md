@@ -28,6 +28,9 @@ All settings are environment variables, usually in `.env`. Template: [`.env.exam
 | `CALLER_ID_MAX_LEASE_TTL_SECONDS` | `7776000` (90 days) | Lease length cap |
 | `CALLER_ID_LEASE_SWEEP_INTERVAL_MS` | `60000` | Lease sweeper |
 | `CALLER_ID_SELECTION_MAX_AGE_SECONDS` | `86400` (24h) | How long a selection can place calls |
+| `VERIFIED_CALLER_ID_TTL_DAYS` | `30` | How long an on-behalf-of caller ID stays verified on the account |
+| `CALLER_ID_DEDICATED_AREA_CODE` | any US | Preferred area code for on-demand dedicated numbers |
+| `CALLER_ID_ON_BEHALF_OF_VERIFICATION` | `required` | `required` verifies the customer's number on the account (maximum security). `skip` is only for accounts set up for it by Twilio sales; leave it at `required` otherwise. |
 
 ## Optional
 

@@ -164,6 +164,50 @@ const MIGRATIONS: { version: number; name: string; sql: string }[] = [
       CREATE INDEX idx_call_attempts_selection ON outbound_call_attempts (selection_id);
     `,
   },
+  {
+    version: 5,
+    name: 'create_verified_caller_ids',
+    sql: `
+      -- Scenario 1 (on-behalf-of): the customer's own number, verified as a
+      -- Twilio Outgoing Caller ID, with our own TTL (Twilio has no expiry).
+      CREATE TABLE verified_caller_ids (
+        external_customer_id    TEXT PRIMARY KEY,
+        phone_number            TEXT NOT NULL,          -- E.164, from onboarding_users
+        status                  TEXT NOT NULL CHECK (status IN ('pending', 'verified', 'failed', 'removed')),
+        outgoing_caller_id_sid  TEXT,                   -- PN... once verified
+        validation_call_sid     TEXT,                   -- Twilio's verification call
+        validation_code         TEXT,                   -- shown to the user while pending; cleared after
+        requested_at            TEXT NOT NULL,
+        verified_at             TEXT,
+        expires_at              TEXT,                   -- set when verified; extended on reuse
+        removed_at              TEXT,
+        last_error              TEXT,
+        granted_since_verified  INTEGER NOT NULL DEFAULT 0,  -- 0 until first selection after verification
+        updated_at              TEXT NOT NULL
+      );
+      CREATE INDEX idx_verified_caller_ids_phone ON verified_caller_ids (phone_number);
+      CREATE INDEX idx_verified_caller_ids_expiry ON verified_caller_ids (status, expires_at);
+
+      -- Audit 'pending_verification' (on-behalf-of selection waiting for the user).
+      CREATE TABLE caller_id_selections_new (
+        selection_id          TEXT PRIMARY KEY,
+        external_customer_id  TEXT NOT NULL,
+        type                  TEXT NOT NULL,
+        target                TEXT NOT NULL,
+        destination           TEXT NOT NULL,
+        outcome               TEXT NOT NULL CHECK (outcome IN ('granted', 'denied', 'error', 'released', 'pending_verification')),
+        caller_id             TEXT,
+        lease_id              TEXT,
+        authority             TEXT NOT NULL DEFAULT '{}',
+        reason                TEXT,
+        created_at            TEXT NOT NULL
+      );
+      INSERT INTO caller_id_selections_new SELECT * FROM caller_id_selections;
+      DROP TABLE caller_id_selections;
+      ALTER TABLE caller_id_selections_new RENAME TO caller_id_selections;
+      CREATE INDEX idx_selections_customer ON caller_id_selections (external_customer_id, created_at);
+    `,
+  },
 ];
 
 export function runMigrations(db: DatabaseSync): void {

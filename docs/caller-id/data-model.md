@@ -1,4 +1,4 @@
-# Data model (migrations 2–4)
+# Data model (migrations 2–5)
 
 - Same SQLite database as onboarding (`DB_PATH`). Demo only.
 - Repository: `src/db/caller-id-inventory.ts`
@@ -41,8 +41,8 @@
 | Column | Notes |
 |---|---|
 | `phone_number` PK | |
-| `status` | `reserved` \| `assigned` \| `retired`; release puts an assigned number back to `reserved` |
-| `external_customer_id` | UNIQUE; NULL while reserved |
+| `status` | `assigned` (bought for a customer) \| `retired` (released from Twilio). `reserved` is no longer used. |
+| `external_customer_id` | UNIQUE; cleared when retired, so the customer can be given a new number |
 | `assigned_at` | |
 
 ## `caller_id_selections` (audit trail: grants *and* releases)
@@ -51,7 +51,7 @@
 |---|---|
 | `selection_id` PK | `CS…`; returned as `selectionId` (selection) or `releaseId` (release) |
 | `external_customer_id`, `type`, `target`, `destination` | The request |
-| `outcome` | `granted` \| `denied` \| `error` \| `released` (added in migration 3) |
+| `outcome` | `granted` \| `denied` \| `error` \| `released` (migration 3) \| `pending_verification` (migration 5) |
 | `caller_id`, `lease_id` | What was handed out |
 | `authority` | JSON: the validate-authority result (allowed, reasons, signals) |
 | `reason` | Why it was denied or errored, or the release reason |
@@ -71,3 +71,16 @@ Every `place-outbound-call` invocation, tied to the selection it used.
 | `call_sid` | UNIQUE; set when placed |
 | `call_status` | Latest status callback |
 | `created_at`, `updated_at` | |
+
+## `verified_caller_ids` (scenario 1, migration 5)
+
+| Column | Notes |
+|---|---|
+| `external_customer_id` PK | |
+| `phone_number` | E.164, from `onboarding_users` |
+| `status` | `pending` \| `verified` \| `failed` \| `removed` |
+| `outgoing_caller_id_sid` | The Twilio Outgoing Caller ID (PN…), once verified |
+| `validation_call_sid`, `validation_code` | Twilio's verification call. The code is cleared once the call completes. |
+| `requested_at`, `verified_at`, `expires_at`, `removed_at` | `expires_at` resets on each granted selection |
+| `granted_since_verified` | 0 until the first grant after a verification |
+| `last_error` | Failure or removal note |

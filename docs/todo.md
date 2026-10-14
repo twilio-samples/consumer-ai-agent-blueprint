@@ -3,20 +3,18 @@
 ## Onboarding checks
 
 - **Device Intelligence**: get private beta access and a client SDK; implement `.utils/checks/device-intelligence.ts`.
-- **Verified Caller ID**: let full-access users place calls showing their own number.
 - **Reassigned Number** (US only): run it when re-verifying, using `LastVerifiedDate` = the last possession approval.
 - **Stronger possession methods**: Silent Network Auth, passkeys, TOTP.
 - **Re-verification**: what happens at `expires_at`, and before high-risk actions.
 
 ## Caller ID
 
-- **Scenario 1 (on-behalf-of)**: build the Verified Caller ID flow:
-  - a start endpoint, the Twilio validation call, a status-callback webhook
-  - a TTL plus a removal job
-  - Reassigned Number and SIM Swap pre-checks
+- **Scenario 1 (on-behalf-of)**:
+  - add Reassigned Number and SIM Swap pre-checks before verifying
+  - notify the platform when verification completes (today it has to ask again)
 - **Pool overflow**: when a pool is exhausted, buy more automatically or fall back to another pool.
 - **One-way selection**: use reputation, area-code matching, industry or tier pools (`setOneWayStrategy`).
-- **Dedicated numbers**: buy on demand when the reserve is empty; release automatically when onboarding expires.
+- **Dedicated numbers**: release automatically when onboarding expires; cap how many a single account can buy.
 - **Retiring numbers**: `/caller-id/release` only frees a number in the database. Add a way to release it from Twilio and mark it `retired`.
 - **Callback handling**: replace the shared-number message with voicemail and transcription, a human concierge, or in-app delivery.
 - **Single-use selections**: optionally limit a selection to one call (today it can place several, each audited).

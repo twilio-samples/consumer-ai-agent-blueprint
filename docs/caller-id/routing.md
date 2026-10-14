@@ -13,7 +13,7 @@ Before a call enters a conference, `/twiml` works out **who the agent is acting 
 | Leased pool number | No matching lease (expired, released, or **the business calling from a different number**) | Shared-number message, hang up |
 | One-way pool number | always | Shared-number message, hang up |
 | Assigned dedicated number | always | Owner's agent (`externalCustomerId`, scenario `unique`) |
-| Anything else (main number, released dedicated number) | | Default agent, no customer binding |
+| Anything else (e.g. the main number) | | Default agent, no customer binding |
 
 - **Lease expiry is checked when the lease is looked up**, so a callback is refused on time even before the sweeper runs.
 

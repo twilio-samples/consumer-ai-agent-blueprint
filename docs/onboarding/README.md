@@ -79,6 +79,7 @@ Runs identity, possession and fraud checks on a user's phone number and **stores
 
 - Updates the existing row. It never creates a duplicate.
 - A tier change (e.g. trial → full) resets `expiresAt`.
+- **An expired record** is re-onboarded from scratch: `expiresAt` resets and a **new OTP is sent**, even if possession was approved before.
 - A possession check that's already `approved` is kept if the phone number is unchanged. Otherwise a new OTP is sent.
 - The same phone number under different customer IDs is allowed.
 

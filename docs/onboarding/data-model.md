@@ -41,5 +41,5 @@ Skip reasons: `not_required_for_tier`, `no_identity_supplied`, `not_mobile`, `no
 ## TTL
 
 - One TTL for every tier: `ONBOARDING_TTL_DAYS`, default 90.
-- It resets when a record is created and when its tier changes.
-- Expiry is stored, not enforced. `GET` reports `expired` for convenience.
+- It resets when a record is created, when its tier changes, and when an expired record is re-onboarded. Re-onboarding an expired record also requires a new OTP.
+- **Enforced by caller-ID selection:** the default authority policy denies an expired record (`onboarding_expired`) for every scenario. Onboarding itself still accepts the record, and `GET` reports `expired`.

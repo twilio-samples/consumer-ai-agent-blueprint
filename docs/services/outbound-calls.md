@@ -40,6 +40,7 @@ curl -X POST https://<domain>/functions/place-outbound-call -H "Authorization: B
 | `to` matches its `destination` | `destination_mismatch` | 409 |
 | Created within `CALLER_ID_SELECTION_MAX_AGE_SECONDS` (default 24h) | `selection_expired` | 409 |
 | Its lease (scenario 2) is still active | `lease_not_active` | 409 |
+| The customer's number (scenario 1) is still a verified caller ID | `caller_id_not_verified` | 409 |
 
 - **A selection can place more than one call** (retries, redials). Each call is audited separately.
 - **To get a fresh caller ID**, call `/caller-id/selection` again. For an existing lease it returns the same number.

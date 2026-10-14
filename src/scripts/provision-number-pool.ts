@@ -3,8 +3,10 @@
  *
  *   npm run provision:pool -- --pool leased   --count 5
  *   npm run provision:pool -- --pool one-way  --count 3
- *   npm run provision:pool -- --pool dedicated --count 2   # scenario 4 reserve
  *   ... [--area-code 312] [--dry-run]
+ *
+ * Scenario 4 (dedicated) numbers are NOT pooled: they're bought on demand by
+ * /caller-id/selection the first time a customer asks for one.
  *
  * For each number: search available US local numbers -> purchase -> set Voice
  * URL to /twiml (so callbacks route through number-routing.ts) -> insert into
@@ -20,15 +22,16 @@ import twilio from 'twilio';
 import { normalisePublicDomain, requireEnv } from '../config.js';
 import { CONFERENCE_PATHS } from '../custom-routes/conference/.utils/paths.js';
 import { closeDb } from '../db/index.js';
-import { dedicatedNumbers, leasedPool, oneWayPool, type PoolName } from '../db/caller-id-inventory.js';
+import { leasedPool, oneWayPool } from '../db/caller-id-inventory.js';
 import { createChildLogger } from '../logger/index.js';
 
 const log = createChildLogger('provision-pool');
 
-const POOLS: Record<PoolName, { register: (n: { phoneNumber: string; phoneSid: string; areaCode: string | null }) => void; label: string }> = {
+type ProvisionablePool = 'leased' | 'one-way';
+
+const POOLS: Record<ProvisionablePool, { register: (n: { phoneNumber: string; phoneSid: string; areaCode: string | null }) => void; label: string }> = {
   leased: { register: (n) => leasedPool.addNumber(n), label: 'leased (scenario 2)' },
   'one-way': { register: (n) => oneWayPool.addNumber(n), label: 'one-way (scenario 3)' },
-  dedicated: { register: (n) => dedicatedNumbers.addReserved(n), label: 'dedicated reserve (scenario 4)' },
 };
 
 function arg(flag: string): string | undefined {
@@ -40,7 +43,7 @@ function arg(flag: string): string | undefined {
 const areaCodeOf = (e164: string) => (e164.startsWith('+1') ? e164.slice(2, 5) : null);
 
 async function main(): Promise<void> {
-  const pool = arg('--pool') as PoolName | undefined;
+  const pool = arg('--pool') as ProvisionablePool | undefined;
   if (!pool || !(pool in POOLS)) {
     throw new Error(`--pool is required: ${Object.keys(POOLS).join(' | ')}`);
   }

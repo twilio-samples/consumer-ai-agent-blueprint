@@ -9,7 +9,9 @@
  *
  * Re-posting the same externalCustomerId updates the record:
  *   - tier change (e.g. trial -> full) resets expires_at
- *   - an approved possession is kept if the phone number is unchanged
+ *   - an EXPIRED record is re-onboarded from scratch: expires_at resets and a
+ *     new OTP is required (the old possession approval is not reused)
+ *   - otherwise an approved possession is kept if the phone number is unchanged
  *
  * Response: 201 { status: "accepted", user } once stored, or an error status
  * with { status: "failed" } if the input was invalid or couldn't be stored.
@@ -68,8 +70,9 @@ export function registerNewUserRoute(app: FastifyInstance, { config, twilioClien
       }
 
       // --- Possession (OTP) ---------------------------------------------------
+      const expired = !!existing && new Date(existing.expiresAt) <= now;
       const keepApprovedPossession =
-        existing?.possessionStatus === 'approved' && existing.phoneNumber === phoneNumber;
+        !expired && existing?.possessionStatus === 'approved' && existing.phoneNumber === phoneNumber;
       let possessionStatus: CheckStatus;
       let possessionDetails;
       if (keepApprovedPossession) {
@@ -91,7 +94,7 @@ export function registerNewUserRoute(app: FastifyInstance, { config, twilioClien
 
       // --- Persist --------------------------------------------------------------
       // TTL resets on create and on any tier change (e.g. trial -> full upgrade).
-      const resetExpiry = !existing || existing.tier !== tier;
+      const resetExpiry = !existing || expired || existing.tier !== tier;
       const expiresAt = resetExpiry
         ? new Date(now.getTime() + config.onboarding.ttlDays * 24 * 60 * 60 * 1000).toISOString()
         : existing.expiresAt;

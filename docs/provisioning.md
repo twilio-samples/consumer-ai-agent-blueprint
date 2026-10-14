@@ -14,7 +14,9 @@
 
 ## Number pools
 
-`npm run provision:pool -- --pool leased|one-way|dedicated --count N [--area-code 312] [--dry-run]`
+`npm run provision:pool -- --pool leased|one-way --count N [--area-code 312] [--dry-run]`
+
+- **Dedicated numbers (scenario 4) aren't pooled.** `/caller-id/selection` buys one when a customer first asks, and release gives it back to Twilio.
 
 - Buys US local voice numbers, points their Voice URL at `/twiml`, and registers them in the database.
 - **Costs money:** each number is billed monthly. Run `--dry-run` first.
@@ -27,7 +29,7 @@
 |---|---|
 | Leased | 5 (+15592459515, +15592381881, +15592458630, +16413693655, +15592490637) |
 | One-way | 3 (+12294666359, +18782512449, +13183748823) |
-| Dedicated reserve | **0**: scenario 4 returns `503` until you add one |
+| Dedicated | Bought on demand per customer (none yet) |
 
 ## Shortlist (not scripted yet)
 

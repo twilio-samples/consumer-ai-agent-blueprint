@@ -60,7 +60,9 @@ async function provisionVerifyService(client: Twilio, brand: string): Promise<st
   const settings = {
     friendlyName: brand,
     codeLength: 6,
-    // Don't burn SMS on numbers that can't receive them.
+    // Don't burn SMS on numbers that can't receive them. Twilio requires
+    // lookupEnabled for this: create tolerates it missing, update rejects it (60200).
+    lookupEnabled: true,
     skipSmsToLandlines: true,
     // "Don't share this code" warning in the message.
     doNotShareWarningEnabled: true,

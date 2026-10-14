@@ -11,7 +11,7 @@ The AI's "brain" is a placeholder: an echo stub you replace with your LLM. Every
 | **Conference calls** | Every call, inbound or outbound, runs in a conference. The AI joins as a participant, so humans can be added later. |
 | **Outbound calls** | Places a call, tied to a caller-ID selection, that behaves exactly like an inbound one. Optional answering-machine detection, and every attempt is audited. |
 | **Onboarding** | Checks a user's phone number (OTP, identity match, SIM swap, line type) and stores the results. |
-| **Caller-ID selection** | Picks the number the AI calls from (leased, shared or dedicated), and records every decision. |
+| **Caller-ID selection** | Picks the number the AI calls from (the user's own verified number, leased, shared or dedicated), and records every decision. |
 | **Caller-ID release** | Hands a customer's numbers back to the pools. |
 | **Bridge primary user** | Lets the AI pull the user into a live call with a business. |
 
@@ -39,7 +39,7 @@ The AI's "brain" is a placeholder: an echo stub you replace with your LLM. Every
 
 1. **Onboard:** your platform onboards the user once, and the check results are stored against an `externalCustomerId`.
 2. **Pick a caller ID:** before a call, the AI asks `/caller-id/selection`.
-   - `validate-authority` decides whether that customer is allowed. Customers who were never onboarded are denied.
+   - `validate-authority` decides whether that customer is allowed. Customers who were never onboarded, or whose onboarding has expired, are denied.
    - A number then comes from the right pool, and the decision is written to the audit trail.
 3. **Call:** the AI calls `place-outbound-call` with the `selectionId`. The caller ID comes from the selection, and every attempt is audited. When the business answers, `/twiml` works out which customer the call is for. The call goes into a conference and the AI joins.
 4. **During and after the call:**
@@ -50,13 +50,16 @@ The AI's "brain" is a placeholder: an echo stub you replace with your LLM. Every
 
 ## Quick start
 
+**[docs/quickstart.md](docs/quickstart.md)** walks through everything from scratch:
+1. install and set up the tunnel
+2. provision the TwiML App and the Verify (OTP) service
+3. buy the caller-ID pools
+4. onboard a user with curl
+5. select a caller ID for each of the 4 scenarios and place a call
+6. release the numbers
+
 ```bash
-npm install
-cp .env.example .env                    # credentials + TWILIO_VOICE_PUBLIC_DOMAIN (see docs/configuration.md)
-ngrok http 8000                         # any HTTPS tunnel; its host goes in TWILIO_VOICE_PUBLIC_DOMAIN
-npm run provision -- --verify-brand "GTMI DEMO" --configure-number
-npm run provision:pool -- --pool leased --count 5     # costs money; add --dry-run first
-npm run dev
+npm install && cp .env.example .env     # then follow docs/quickstart.md
 ```
 
 ## Documentation
@@ -65,7 +68,7 @@ npm run dev
 - [Conference calls](docs/services/conference-calls.md): the call flow, the AI leg, retries, answering machines
 - [Outbound calls](docs/services/outbound-calls.md): placing calls, AMD, status callbacks
 - [Onboarding](docs/onboarding/README.md): API · [checks](docs/onboarding/checks.md) · [data model](docs/onboarding/data-model.md)
-- [Caller ID](docs/caller-id/README.md): [selection](docs/caller-id/selection.md) · [release](docs/caller-id/release.md) · [scenarios](docs/caller-id/scenarios.md) · [routing](docs/caller-id/routing.md) · [bridge](docs/caller-id/bridge.md) · [data model](docs/caller-id/data-model.md)
+- [Caller ID](docs/caller-id/README.md): [selection](docs/caller-id/selection.md) · [on behalf of](docs/caller-id/on-behalf-of.md) · [release](docs/caller-id/release.md) · [scenarios](docs/caller-id/scenarios.md) · [routing](docs/caller-id/routing.md) · [bridge](docs/caller-id/bridge.md) · [data model](docs/caller-id/data-model.md)
 
 **Concepts** (the shared mechanics):
 - [Security](docs/concepts/security.md): Twilio signatures, API keys, personal data
@@ -75,10 +78,10 @@ npm run dev
 - [Extending](docs/concepts/extending.md): every hook and how to add routes
 
 **Reference:**
-- [Configuration](docs/configuration.md) · [Provisioning](docs/provisioning.md) · [Twilio approvals](docs/twilio-approvals.md) · [TODO](docs/todo.md)
+- [Quickstart](docs/quickstart.md) · [Configuration](docs/configuration.md) · [Provisioning](docs/provisioning.md) · [Twilio approvals](docs/twilio-approvals.md) · [TODO](docs/todo.md)
 
 ## Demo limits
 
 - Single process: SQLite, the in-memory call cache and the lease sweeper don't share state across nodes.
 - No LLM: replace the echo stub in `src/index.ts`.
-- Scenario 1 (`on-behalf-of`, the user's own verified number) and Device Intelligence aren't implemented.
+- Device Intelligence isn't implemented.

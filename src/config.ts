@@ -35,6 +35,17 @@ export interface CallerIdConfig {
   leaseSweepIntervalMs: number;
   /** How long a granted selection may be used to place calls (default 24h). */
   selectionMaxAgeSeconds: number;
+  /**
+   * Scenario 1 (on-behalf-of):
+   *   required - verify the customer's number as a Twilio caller ID (default)
+   *   skip     - return the onboarded number without account verification
+   *              (only for accounts configured for it - talk to Twilio sales)
+   */
+  onBehalfOfVerification: 'required' | 'skip';
+  /** How long a verified caller ID stays on the account before removal (default 30 days). */
+  verifiedCallerIdTtlDays: number;
+  /** Preferred area code for on-demand dedicated numbers (scenario 4). Any US number if unset. */
+  dedicatedAreaCode?: string;
 }
 
 export interface OnboardingConfig {
@@ -91,8 +102,19 @@ export function loadAppConfig(): AppConfig {
       maxLeaseTtlSeconds: Number(process.env.CALLER_ID_MAX_LEASE_TTL_SECONDS ?? 90 * 24 * 60 * 60),
       leaseSweepIntervalMs: Number(process.env.CALLER_ID_LEASE_SWEEP_INTERVAL_MS ?? 60_000),
       selectionMaxAgeSeconds: Number(process.env.CALLER_ID_SELECTION_MAX_AGE_SECONDS ?? 24 * 60 * 60),
+      onBehalfOfVerification: loadOnBehalfOfVerification(),
+      verifiedCallerIdTtlDays: Number(process.env.VERIFIED_CALLER_ID_TTL_DAYS ?? 30),
+      dedicatedAreaCode: process.env.CALLER_ID_DEDICATED_AREA_CODE?.trim() || undefined,
     },
   };
+}
+
+function loadOnBehalfOfVerification(): 'required' | 'skip' {
+  const value = process.env.CALLER_ID_ON_BEHALF_OF_VERIFICATION?.trim() || 'required';
+  if (value !== 'required' && value !== 'skip') {
+    throw new Error(`Invalid CALLER_ID_ON_BEHALF_OF_VERIFICATION: expected required or skip, got "${value}"`);
+  }
+  return value;
 }
 
 function loadOnboardingConfig(): OnboardingConfig {

@@ -23,13 +23,16 @@ import { z } from 'zod';
 import { selections } from '../../../db/caller-id-inventory.js';
 import { createChildLogger } from '../../../logger/index.js';
 import type { CustomRouteModule, RouteContext } from '../../types.js';
-import { selectDedicated, selectLeased, selectOneWay, type SelectorResult } from './.utils/selectors.js';
+import { publicUrl } from '../../common/.utils/twiml.js';
+import { CONFERENCE_PATHS } from '../../conference/.utils/paths.js';
+import { CALLER_ID_PATHS } from '../.utils/paths.js';
+import { selectDedicated, selectLeased, selectOnBehalfOf, selectOneWay, type SelectorResult } from './.utils/selectors.js';
 import { CALLER_ID_TARGETS, CALLER_ID_TYPES } from '../.utils/types.js';
 import { validateAuthority } from './.utils/validate-authority.js';
 
 const log = createChildLogger('caller-id-selection');
 
-export const CALLER_ID_SELECTION_PATH = '/caller-id/selection';
+export const CALLER_ID_SELECTION_PATH = CALLER_ID_PATHS.selection;
 
 const E164 = /^\+[1-9]\d{6,14}$/;
 
@@ -44,8 +47,19 @@ const requestSchema = z
   })
   .strict();
 
-function registerRoute(app: FastifyInstance, { config }: RouteContext): void {
+function registerRoute(app: FastifyInstance, { config, twilioClient }: RouteContext): void {
   const { maxLeaseTtlSeconds } = config.callerId;
+  const verifiedCallerIdDeps = {
+    twilioClient,
+    ttlDays: config.callerId.verifiedCallerIdTtlDays,
+    statusCallbackUrl: publicUrl(config, CALLER_ID_PATHS.verificationStatus),
+  };
+  // Scenario 4 numbers are bought on demand and answer on /twiml like the pools.
+  const dedicatedNumberDeps = {
+    twilioClient,
+    voiceUrl: publicUrl(config, CONFERENCE_PATHS.callerTwiml),
+    areaCode: config.callerId.dedicatedAreaCode,
+  };
 
   app.post(
     CALLER_ID_SELECTION_PATH,
@@ -96,8 +110,12 @@ function registerRoute(app: FastifyInstance, { config }: RouteContext): void {
       try {
         switch (type) {
           case 'on-behalf-of':
-            // Scenario 1 (Verified Caller ID) is out of scope for this build.
-            result = { ok: false, status: 501, reason: 'on_behalf_of_not_implemented' };
+            result = await selectOnBehalfOf({
+              externalCustomerId,
+              target,
+              verification: config.callerId.onBehalfOfVerification,
+              deps: verifiedCallerIdDeps,
+            });
             break;
           case 'business-with-proxy':
             result = selectLeased({
@@ -112,7 +130,7 @@ function registerRoute(app: FastifyInstance, { config }: RouteContext): void {
             result = selectOneWay({ destination });
             break;
           case 'unique':
-            result = selectDedicated({ externalCustomerId });
+            result = await selectDedicated({ externalCustomerId, deps: dedicatedNumberDeps });
             break;
         }
       } catch (err) {
@@ -129,6 +147,30 @@ function registerRoute(app: FastifyInstance, { config }: RouteContext): void {
       }
 
       // 3. Audit + respond.
+      if (result.ok === 'pending') {
+        // Scenario 1: not usable until the customer completes Twilio's
+        // verification call. Call /caller-id/selection again afterwards.
+        const record = selections.record({
+          ...audit,
+          outcome: 'pending_verification',
+          callerId: null,
+          leaseId: null,
+          authority: { ...authority },
+          reason: null,
+        });
+        log.info({ selectionId: record.selectionId, externalCustomerId }, 'Caller ID verification pending');
+        return reply.code(202).send({
+          status: 'pending_verification',
+          selectionId: record.selectionId,
+          type,
+          phoneNumber: result.callerId,
+          validationCode: result.validationCode,
+          instructions:
+            'Twilio will call this number. The customer must answer and enter the validation code on the keypad, ' +
+            'then call /caller-id/selection again to get a usable caller ID.',
+          ...(result.details && { details: result.details }),
+        });
+      }
       if (!result.ok) {
         const record = selections.record({
           ...audit,
@@ -159,7 +201,8 @@ function registerRoute(app: FastifyInstance, { config }: RouteContext): void {
         type,
         callerId: result.callerId,
         callbackNumber: result.callbackNumber,
-        ...(result.leaseId && { leaseId: result.leaseId, expiresAt: result.expiresAt }),
+        ...(result.leaseId && { leaseId: result.leaseId }),
+        ...(result.expiresAt && { expiresAt: result.expiresAt }),
         authority: { reasons: authority.reasons },
         ...(result.details && { details: result.details }),
       });

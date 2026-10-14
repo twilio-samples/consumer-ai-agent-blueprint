@@ -26,7 +26,7 @@ Gives the AI a caller ID for a call it's about to place for a customer.
 | `type` | ✅ | `on-behalf-of` \| `business-with-proxy` \| `business-one-way` \| `unique` |
 | `externalCustomerId` | ✅ | Must have an onboarding record (default policy) |
 | `destination` | ✅ | E.164 number the AI will call |
-| `target` | | `business` (default) \| `primary-user` |
+| `target` | | `business` (default) \| `primary-user`. `on-behalf-of` requires `business`. |
 | `leaseTtlSeconds` | `business-with-proxy` only | Max `CALLER_ID_MAX_LEASE_TTL_SECONDS` (default 90 days) |
 | `purpose` | | Stored on the lease; given to the agent on callbacks |
 
@@ -35,13 +35,14 @@ Gives the AI a caller ID for a call it's about to place for a customer.
 | Status | Body | When |
 |---|---|---|
 | `201` | `{ status: "granted", selectionId, callerId, callbackNumber, leaseId?, expiresAt? }` | Number handed out |
+| `202` | `{ status: "pending_verification", selectionId, phoneNumber, validationCode }` | on-behalf-of only: the customer must complete Twilio's verification call, then ask again |
 | `400` | `{ status: "failed", error }` | Bad input, missing or excessive `leaseTtlSeconds` |
 | `403` | `{ status: "denied", selectionId, reasons }` | validate-authority refused |
-| `501` | `on_behalf_of_not_implemented` | Scenario 1 |
-| `503` | `leased_pool_exhausted` \| `one_way_pool_empty` \| `dedicated_reserve_exhausted` | No number available |
+| `502` | `no_numbers_available` \| `number_search_failed` \| `number_purchase_failed` | `unique` only: couldn't buy a number |
+| `503` | `leased_pool_exhausted` \| `one_way_pool_empty` | No pool number available |
 
 - `callbackNumber` is for the agent's opening line ("calling on behalf of…, you can reach us at…"). It's `null` for one-way numbers.
-- **Every request is audited** in `caller_id_selections`, with outcome `granted`, `denied` or `error`, including denials.
+- **Every request is audited** in `caller_id_selections`, with outcome `granted`, `denied`, `error` or `pending_verification`, including denials.
 
 ## Order of operations
 
@@ -56,7 +57,9 @@ Gives the AI a caller ID for a call it's about to place for a customer.
 - **Input:** `type`, `target`, `externalCustomerId`, `destination`, and the stored onboarding record.
 - **Default policy:**
   - **Deny** if there's no onboarding record (`no_onboarding_record`).
-  - Otherwise **allow**, with notes: `onboarding_expired`, `possession_not_approved`.
+  - **Deny** if the onboarding record has expired (`onboarding_expired`). The customer must onboard again (`POST /onboarding/new-user`), which resets the expiry.
+  - **Deny** `on-behalf-of` unless possession is approved (`possession_not_approved`), because the AI will present the customer's own number.
+  - Otherwise **allow**, with a note: `possession_not_approved`.
 - **Signals snapshot** stored on the audit record: tier, expired, possession, ownership and score, SIM swap, device intel, line type.
 - **Replace it** with `setAuthorityPolicy(fn)` before `server.start()`:
 
@@ -79,8 +82,8 @@ setAuthorityPolicy(({ type, onboarding }) => {
 |---|---|---|
 | `business-with-proxy` | `selectLeased` | Reuse the active lease for (customer, business), extending it if the new TTL is longer. Otherwise lease the pool number with the fewest active leases that has **no** active lease to this business. |
 | `business-one-way` | `selectOneWay` | Pluggable strategy (`setOneWayStrategy`); the default is least recently used. Increments `use_count`. |
-| `unique` | `selectDedicated` | Return the customer's dedicated number, or assign the oldest reserved one. |
-| `on-behalf-of` | n/a | `501` |
+| `unique` | `selectDedicated` | Return the customer's dedicated number. If they have none, **buy one on the fly** and assign it. `details.assignment` is `existing` or `provisioned`. |
+| `on-behalf-of` | `selectOnBehalfOf` | The customer's onboarded number. It must be a verified caller ID: extend it, adopt it, or start verification (`202`). See [on-behalf-of.md](on-behalf-of.md). |
 
 - **Lease allocation runs in one SQLite transaction**, so two requests can't take the same (number, business) route.
 - **Expired leases are marked first**, so they never block allocation.
@@ -98,4 +101,5 @@ POST /functions/place-outbound-call
   - for that `destination`
   - at most `CALLER_ID_SELECTION_MAX_AGE_SECONDS` old (default 24h)
   - for an active lease, in scenario 2
+  - for a number that's still verified, in scenario 1
 - See [../services/outbound-calls.md](../services/outbound-calls.md).
