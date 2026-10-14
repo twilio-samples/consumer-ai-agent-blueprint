@@ -21,7 +21,7 @@
 
 - **Lease key:** (customer, business). One number can serve many customers at once, as long as each is calling a *different* business.
 - **Callback route:** (pool number dialled, caller's number) maps to the lease, and from there to the customer's agent.
-- **Limitation:** a lease is only as good as the business's caller ID. A callback from a different number (another branch, a masked main line, an anonymous caller) won't match and gets the static message. See [routing.md](routing.md#known-limitation-callbacks-depend-on-the-businesss-caller-id).
+- **Limitation:** a lease is only as good as the business's caller ID. A callback from **a different business number** than the one the agent called (another branch, a masked main line, an anonymous caller) won't match, and hears the shared-number message. See [routing.md](routing.md#known-limitation-callbacks-depend-on-the-businesss-caller-id).
 - **Lease length** is set by the AI per request (`leaseTtlSeconds`), with a configured maximum.
 - **Reuse:** requesting the same customer and business again returns the same lease, and extends it if the new TTL is longer.
 - **Expiry:** checked when a lease is read, plus a sweeper every `CALLER_ID_LEASE_SWEEP_INTERVAL_MS`. After that the number is free for the next lease to that business.
@@ -34,7 +34,7 @@
 - **Shared:** a number is never blocked; many agents can use it at once.
 - **Selection:** a pluggable strategy (`setOneWayStrategy`). The default is least recently used.
 - **Reserved columns** for later selection logic: `reputation_score`, `tags` (industry or tier pools), `area_code`.
-- **Callbacks** get a static message.
+- **Callbacks** hear the shared-number message: "You've reached an AI Agent, this is a shared number, please call back the consumer's direct number if you have it."
 
 ## 4. Unique (dedicated)
 

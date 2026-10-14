@@ -9,7 +9,7 @@ All settings are environment variables, usually in `.env`. Template: [`.env.exam
 | `TWILIO_ACCOUNT_SID` | everything | |
 | `TWILIO_AUTH_TOKEN` | signature validation | |
 | `TWILIO_API_KEY`, `TWILIO_API_SECRET` | REST calls | API key auth |
-| `TWILIO_PHONE_NUMBER` | default caller ID, AI participant `from` | E.164 |
+| `TWILIO_PHONE_NUMBER` | AI participant `from`, inbound main number | E.164. **Not** an outbound caller ID: those always come from a selection. |
 | `TWILIO_VOICE_PUBLIC_DOMAIN` | callback URLs, signatures | Bare host, e.g. `abc.ngrok.dev`. **Must match what Twilio calls**, or you get 403s. |
 | `TWILIO_TWIML_APP_SID` | AI conference leg | Printed by `npm run provision` |
 
@@ -27,6 +27,7 @@ All settings are environment variables, usually in `.env`. Template: [`.env.exam
 | `OUTBOUND_AMD_TIMEOUT_SECONDS` | `30` | 2–60 |
 | `CALLER_ID_MAX_LEASE_TTL_SECONDS` | `7776000` (90 days) | Lease length cap |
 | `CALLER_ID_LEASE_SWEEP_INTERVAL_MS` | `60000` | Lease sweeper |
+| `CALLER_ID_SELECTION_MAX_AGE_SECONDS` | `86400` (24h) | How long a selection can place calls |
 
 ## Optional
 

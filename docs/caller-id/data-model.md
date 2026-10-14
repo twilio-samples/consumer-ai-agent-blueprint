@@ -1,4 +1,4 @@
-# Data model (migrations 2 and 3)
+# Data model (migrations 2–4)
 
 - Same SQLite database as onboarding (`DB_PATH`). Demo only.
 - Repository: `src/db/caller-id-inventory.ts`
@@ -56,3 +56,18 @@
 | `authority` | JSON: the validate-authority result (allowed, reasons, signals) |
 | `reason` | Why it was denied or errored, or the release reason |
 | `created_at` | |
+
+## `outbound_call_attempts` (migration 4)
+
+Every `place-outbound-call` invocation, tied to the selection it used.
+
+| Column | Notes |
+|---|---|
+| `attempt_id` PK | `OC…`; returned as `attemptId` |
+| `selection_id` | FK-like link to `caller_id_selections.selection_id` |
+| `external_customer_id`, `caller_id`, `destination` | Copied from the selection |
+| `outcome` | `placed` \| `rejected` \| `error` |
+| `reason` | Rejection or error reason |
+| `call_sid` | UNIQUE; set when placed |
+| `call_status` | Latest status callback |
+| `created_at`, `updated_at` | |

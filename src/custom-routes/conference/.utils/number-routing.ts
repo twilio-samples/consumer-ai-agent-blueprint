@@ -40,11 +40,19 @@ export type RouteDecision =
     }
   | { kind: 'static-message'; reason: 'lease_not_found' | 'one_way_number'; message: string };
 
-/** Spoken on a pool number that has no agent to route to. Extend later (voicemail, concierge). */
+/**
+ * Spoken when a call to a pool number can't be routed to an agent:
+ *   lease_not_found - leased number, no active lease for this caller (expired,
+ *                     released, or the business called from a different number)
+ *   one_way_number  - any call to a one-way pool number
+ * Both say the same thing: it's a shared number. Extend later (voicemail, concierge).
+ */
+const SHARED_NUMBER_MESSAGE =
+  "You've reached an AI Agent, this is a shared number, please call back the consumer's direct number if you have it.";
+
 export const STATIC_MESSAGES = {
-  lease_not_found:
-    'Thanks for calling. This number is used by an automated assistant and is no longer active for your call. Goodbye.',
-  one_way_number: 'Thanks for calling. This number does not accept incoming calls. Goodbye.',
+  lease_not_found: SHARED_NUMBER_MESSAGE,
+  one_way_number: SHARED_NUMBER_MESSAGE,
 } as const;
 
 export function resolveInboundRoute(to: string | undefined, from: string | undefined): RouteDecision {

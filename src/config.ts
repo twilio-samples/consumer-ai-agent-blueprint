@@ -33,6 +33,8 @@ export interface CallerIdConfig {
   maxLeaseTtlSeconds: number;
   /** How often expired leases are swept (default 60s). */
   leaseSweepIntervalMs: number;
+  /** How long a granted selection may be used to place calls (default 24h). */
+  selectionMaxAgeSeconds: number;
 }
 
 export interface OnboardingConfig {
@@ -88,6 +90,7 @@ export function loadAppConfig(): AppConfig {
     callerId: {
       maxLeaseTtlSeconds: Number(process.env.CALLER_ID_MAX_LEASE_TTL_SECONDS ?? 90 * 24 * 60 * 60),
       leaseSweepIntervalMs: Number(process.env.CALLER_ID_LEASE_SWEEP_INTERVAL_MS ?? 60_000),
+      selectionMaxAgeSeconds: Number(process.env.CALLER_ID_SELECTION_MAX_AGE_SECONDS ?? 24 * 60 * 60),
     },
   };
 }

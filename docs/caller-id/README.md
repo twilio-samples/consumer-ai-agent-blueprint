@@ -20,7 +20,7 @@ Decides **which number the AI calls from** when it acts for an **external custom
 |---|---|---|---|---|
 | 1 | `on-behalf-of` | The customer's own verified number | The customer | **Not implemented**: `501` |
 | 2 | `business-with-proxy` | Leased per (customer, business) | The customer's agent | ✅ |
-| 3 | `business-one-way` | Shared pool, never blocked | A static message | ✅ |
+| 3 | `business-one-way` | Shared pool, never blocked | The shared-number message | ✅ |
 | 4 | `unique` | Dedicated to the customer | The customer's agent | ✅ |
 
 ## Lifecycle
@@ -29,7 +29,7 @@ Decides **which number the AI calls from** when it acts for an **external custom
 POST /caller-id/selection ─► validate-authority ─► pick a number ─► audit (granted / denied / error)
           │ { selectionId, callerId, leaseId? }
           ▼
-POST /functions/place-outbound-call  { from: callerId, params: { selectionId } }
+POST /functions/place-outbound-call  { selectionId, to }   ─► audit (outbound_call_attempts)
           ▼
 /twiml binds the call to the customer ─► conference + AI
           ▼
@@ -52,5 +52,7 @@ Fill the pools with `npm run provision:pool`; see [../provisioning.md](../provis
 
 **A lease is only as good as the business's caller ID.**
 - Callbacks are matched on (leased number dialled, the caller ID the business calls from).
-- A business that calls back from a different line won't match, and gets the static message.
+- **A business that calls back from a different number** than the one the agent called won't match. It hears:
+  > You've reached an AI Agent, this is a shared number, please call back the consumer's direct number if you have it.
+- The same message plays when a lease has expired and the number is back in the pool, and on every call to a one-way number.
 - See [routing.md](routing.md#known-limitation-callbacks-depend-on-the-businesss-caller-id).

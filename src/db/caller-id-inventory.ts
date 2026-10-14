@@ -4,6 +4,7 @@
  *   oneWayPool    - scenario 3 shared numbers (never blocked)
  *   dedicated     - scenario 4 one-number-per-customer
  *   selections    - audit trail of every /caller-id/selection request
+ *   callAttempts  - every place-outbound-call invocation, tied to its selection
  *
  * Writes that must not race (lease allocation, dedicated assignment) run in a
  * single SQLite transaction. node:sqlite is synchronous, so a transaction can't
@@ -451,5 +452,81 @@ export const selections = {
       reason: row.reason ?? null,
       createdAt: row.created_at!,
     };
+  },
+};
+
+// --- Outbound call audit -------------------------------------------------------
+
+export interface CallAttempt {
+  attemptId: string;
+  selectionId: string | null;
+  externalCustomerId: string | null;
+  callerId: string | null;
+  destination: string | null;
+  outcome: 'placed' | 'rejected' | 'error';
+  reason: string | null;
+  callSid: string | null;
+  callStatus: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export const callAttempts = {
+  record(entry: Omit<CallAttempt, 'attemptId' | 'createdAt' | 'updatedAt' | 'callStatus'>): CallAttempt {
+    const now = nowIso();
+    const attempt: CallAttempt = {
+      ...entry,
+      attemptId: `OC${randomUUID().replace(/-/g, '')}`,
+      callStatus: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    getDb()
+      .prepare(
+        `INSERT INTO outbound_call_attempts
+           (attempt_id, selection_id, external_customer_id, caller_id, destination, outcome, reason, call_sid, call_status, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?)`,
+      )
+      .run(
+        attempt.attemptId,
+        attempt.selectionId,
+        attempt.externalCustomerId,
+        attempt.callerId,
+        attempt.destination,
+        attempt.outcome,
+        attempt.reason,
+        attempt.callSid,
+        now,
+        now,
+      );
+    return attempt;
+  },
+
+  /** Status callback: record the latest call status. Returns false if the call isn't ours. */
+  updateStatus(callSid: string, callStatus: string): boolean {
+    const result = getDb()
+      .prepare('UPDATE outbound_call_attempts SET call_status = ?, updated_at = ? WHERE call_sid = ?')
+      .run(callStatus, nowIso(), callSid);
+    return Number(result.changes) > 0;
+  },
+
+  /** For debugging/tests: every attempt made with a selection. */
+  listBySelection(selectionId: string): CallAttempt[] {
+    const rows = getDb()
+      .prepare('SELECT * FROM outbound_call_attempts WHERE selection_id = ? ORDER BY created_at')
+      .all(selectionId) as Record<string, string | null>[];
+    return rows.map((r) => ({
+      attemptId: r.attempt_id!,
+      selectionId: r.selection_id ?? null,
+      externalCustomerId: r.external_customer_id ?? null,
+      callerId: r.caller_id ?? null,
+      destination: r.destination ?? null,
+      outcome: r.outcome as CallAttempt['outcome'],
+      reason: r.reason ?? null,
+      callSid: r.call_sid ?? null,
+      callStatus: r.call_status ?? null,
+      createdAt: r.created_at!,
+      updatedAt: r.updated_at!,
+    }));
   },
 };

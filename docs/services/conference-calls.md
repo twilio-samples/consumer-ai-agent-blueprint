@@ -10,7 +10,7 @@ Every call, inbound or outbound, runs inside a **conference**. The AI joins as a
 ```
 Customer ─► POST /twiml?welcomeGreeting=…              twiml.ts         customer leg (CallSid = CA_cust)
               ├─ outbound + AMD says machine → answering-machine handler (no conference)
-              ├─ resolve the route (number-routing.ts) → static message, or continue
+              ├─ resolve the route (number-routing.ts) → shared-number message, or continue
               ├─ cache the call context under CA_cust
               └─ <Dial><Conference>CA_cust</Conference></Dial>
 Twilio   ─► POST /conference/status   participant-join (customer)   status.ts

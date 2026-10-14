@@ -9,7 +9,7 @@ The AI's "brain" is a placeholder: an echo stub you replace with your LLM. Every
 | Service | In one line |
 |---|---|
 | **Conference calls** | Every call, inbound or outbound, runs in a conference. The AI joins as a participant, so humans can be added later. |
-| **Outbound calls** | One API call places a call that behaves exactly like an inbound one, with optional answering-machine detection. |
+| **Outbound calls** | Places a call, tied to a caller-ID selection, that behaves exactly like an inbound one. Optional answering-machine detection, and every attempt is audited. |
 | **Onboarding** | Checks a user's phone number (OTP, identity match, SIM swap, line type) and stores the results. |
 | **Caller-ID selection** | Picks the number the AI calls from (leased, shared or dedicated), and records every decision. |
 | **Caller-ID release** | Hands a customer's numbers back to the pools. |
@@ -41,10 +41,11 @@ The AI's "brain" is a placeholder: an echo stub you replace with your LLM. Every
 2. **Pick a caller ID:** before a call, the AI asks `/caller-id/selection`.
    - `validate-authority` decides whether that customer is allowed. Customers who were never onboarded are denied.
    - A number then comes from the right pool, and the decision is written to the audit trail.
-3. **Call:** the AI calls `place-outbound-call` with that number. When the business answers, `/twiml` works out which customer the call is for. The call goes into a conference and the AI joins.
+3. **Call:** the AI calls `place-outbound-call` with the `selectionId`. The caller ID comes from the selection, and every attempt is audited. When the business answers, `/twiml` works out which customer the call is for. The call goes into a conference and the AI joins.
 4. **During and after the call:**
    - The AI can bridge the user into the conference.
-   - If the business calls the leased number back later, the call reaches the same customer's agent.
+   - If the business calls the leased number back later, from the same number, the call reaches the same customer's agent.
+   - Unmatched calls to shared numbers hear: "You've reached an AI Agent, this is a shared number, please call back the consumer's direct number if you have it."
    - When the work is done, `/caller-id/release` frees the numbers.
 
 ## Quick start

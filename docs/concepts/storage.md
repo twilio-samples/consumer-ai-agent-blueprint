@@ -15,7 +15,7 @@ Two stores, both single-process and **demo only**.
 - **Opened at startup** by the onboarding module, so a broken schema fails fast.
 - **Repositories:** routes never write SQL directly.
   - `db/onboarding-users.ts`
-  - `db/caller-id-inventory.ts`, which holds `leasedPool`, `oneWayPool`, `dedicatedNumbers` and `selections`
+  - `db/caller-id-inventory.ts`, which holds `leasedPool`, `oneWayPool`, `dedicatedNumbers`, `selections` and `callAttempts`
 - **Transactions:** lease allocation, dedicated assignment and release each run in a single `BEGIN IMMEDIATE` transaction.
 
 ## Migrations
@@ -27,6 +27,7 @@ Two stores, both single-process and **demo only**.
 | 1 | `create_onboarding_users` | `onboarding_users` |
 | 2 | `create_caller_id_inventory` | Pools, leases, dedicated numbers, `caller_id_selections` |
 | 3 | `caller_id_audit_allows_release` | `outcome = released` (rebuilds the audit table) |
+| 4 | `create_outbound_call_attempts` | `outbound_call_attempts`: every place-call, tied to its selection |
 
 - **Never edit a shipped migration.** Add a new version instead.
 - **Each migration runs in its own transaction** and rolls back on error.

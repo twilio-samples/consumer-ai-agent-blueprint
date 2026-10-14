@@ -143,6 +143,27 @@ const MIGRATIONS: { version: number; name: string; sql: string }[] = [
       CREATE INDEX idx_selections_customer ON caller_id_selections (external_customer_id, created_at);
     `,
   },
+  {
+    version: 4,
+    name: 'create_outbound_call_attempts',
+    sql: `
+      -- Every place-outbound-call invocation, tethered to the selection it used.
+      CREATE TABLE outbound_call_attempts (
+        attempt_id            TEXT PRIMARY KEY,           -- OC...
+        selection_id          TEXT,                       -- NULL only if none was supplied
+        external_customer_id  TEXT,
+        caller_id             TEXT,                       -- from (taken from the selection)
+        destination           TEXT,                       -- to
+        outcome               TEXT NOT NULL CHECK (outcome IN ('placed', 'rejected', 'error')),
+        reason                TEXT,                       -- why rejected / errored
+        call_sid              TEXT UNIQUE,                -- set when placed
+        call_status           TEXT,                       -- latest status callback
+        created_at            TEXT NOT NULL,
+        updated_at            TEXT NOT NULL
+      );
+      CREATE INDEX idx_call_attempts_selection ON outbound_call_attempts (selection_id);
+    `,
+  },
 ];
 
 export function runMigrations(db: DatabaseSync): void {

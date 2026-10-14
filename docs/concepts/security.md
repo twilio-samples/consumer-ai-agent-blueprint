@@ -52,7 +52,11 @@ Two kinds of caller, two kinds of auth, both **declared per route** and attached
   - the default `validate-authority` policy denies customers who were never onboarded
   - every grant, denial and release is audited
 - **Bridge:** never dials a number supplied in the request; it's always the onboarded number.
-- **Outbound binding:** a `selectionId` only binds a call if its caller ID matches `From`.
+- **Outbound calls:**
+  - every call needs a granted, unexpired `selectionId` for that destination
+  - the caller ID always comes from the selection
+  - every attempt is audited, including rejections
+  - `/twiml` re-checks that the selection's caller ID matches `From`
 
 ## Not done yet
 
@@ -60,5 +64,4 @@ See [../todo.md](../todo.md).
 
 - Rate limiting
 - Verify Fraud Guard
-- Requiring a `selectionId` on outbound calls
 - Destination vetting

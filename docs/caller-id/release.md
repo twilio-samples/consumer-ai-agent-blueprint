@@ -37,7 +37,7 @@ Hands the number(s) held for a customer back to their pools.
 
 | Scenario | Effect |
 |---|---|
-| `business-with-proxy` | The lease becomes `released`. Callbacks from that business stop routing immediately (they get the static message), and the number is free for a new lease to that business. |
+| `business-with-proxy` | The lease becomes `released`. Callbacks from that business stop routing immediately (they hear the shared-number message), and the number is free for a new lease to that business. Calls already selected for this lease are refused (`lease_not_active`). |
 | `unique` | The number goes back to `reserved` and is unassigned. Inbound calls to it reach the default agent; the next customer to request `unique` can get it. |
 | `business-one-way` | Nothing to release; numbers are never held. |
 | `on-behalf-of` | Not implemented. |

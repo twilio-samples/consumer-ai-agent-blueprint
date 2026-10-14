@@ -89,7 +89,13 @@ setAuthorityPolicy(({ type, onboarding }) => {
 
 ```json
 POST /functions/place-outbound-call
-{ "to": "<destination>", "from": "<callerId>", "params": { "selectionId": "<selectionId>" } }
+{ "selectionId": "<selectionId>", "to": "<destination>" }
 ```
 
-See [routing.md](routing.md) for how `selectionId` is checked.
+- The caller ID is taken from the selection; `from` is not accepted.
+- **The selection must be:**
+  - granted
+  - for that `destination`
+  - at most `CALLER_ID_SELECTION_MAX_AGE_SECONDS` old (default 24h)
+  - for an active lease, in scenario 2
+- See [../services/outbound-calls.md](../services/outbound-calls.md).

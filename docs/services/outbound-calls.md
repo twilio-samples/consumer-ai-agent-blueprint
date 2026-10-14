@@ -1,41 +1,86 @@
 # Outbound calls
 
-Places a call that, once answered, follows **exactly the same path as an inbound call** (conference + AI participant).
+Places a call that, once answered, follows **exactly the same path as an inbound call**: conference plus AI participant.
 
 - Code: `src/custom-routes/functions/place-outbound-call/index.ts`
-- Auth: `Authorization: Bearer <FUNCTIONS_API_KEY>` (called by you, not Twilio)
+- Auth: `Authorization: Bearer <FUNCTIONS_API_KEY>`. You call this route, not Twilio.
+- **Every call must be tied to a caller-ID selection.** There is no way to place a call without one.
 
 ## `POST /functions/place-outbound-call`
 
 ```bash
-curl -X POST https://<domain>/functions/place-outbound-call \
-  -H "Authorization: Bearer $FUNCTIONS_API_KEY" \
+# 1. get a caller ID
+curl -X POST https://<domain>/caller-id/selection -H "Authorization: Bearer $FUNCTIONS_API_KEY" \
   -H 'content-type: application/json' \
-  -d '{"to":"+15551234567","from":"+18005550100","params":{"welcomeGreeting":"Hi Sam","selectionId":"CS…"}}'
-# → 201 {"callSid":"CA…","status":"queued"}
+  -d '{"type":"business-one-way","externalCustomerId":"cust_123","destination":"+15551234567"}'
+# → { "selectionId": "CS…", "callerId": "+1…" }
+
+# 2. place the call with it
+curl -X POST https://<domain>/functions/place-outbound-call -H "Authorization: Bearer $FUNCTIONS_API_KEY" \
+  -H 'content-type: application/json' \
+  -d '{"selectionId":"CS…","to":"+15551234567","params":{"welcomeGreeting":"Hi Sam"}}'
+# → 201 { "status": "placed", "attemptId": "OC…", "callSid": "CA…", "from": "+1…" }
 ```
 
 | Field | Required | Notes |
 |---|---|---|
-| `to` | ✅ | E.164 |
-| `from` | | E.164; defaults to `TWILIO_PHONE_NUMBER`. Use the `callerId` from [caller-ID selection](../caller-id/selection.md). |
-| `params` | | Sent as query params on `/twiml`, the same as inbound. Include `selectionId` to bind the call to a customer. |
+| `selectionId` | ✅ | From `POST /caller-id/selection` |
+| `to` | ✅ | E.164. **Must equal the selection's `destination`.** |
+| `params` | | Sent as query params on `/twiml`, the same as inbound (e.g. `welcomeGreeting`) |
 
-- **Responses:**
-  - `201` with `{ callSid, status }`
-  - `400` for an invalid number
-  - `401` for a bad API key
-  - `502` if Twilio returned an error
-- **`from` isn't checked against selections yet.** Requiring a `selectionId` is in [../todo.md](../todo.md).
+- **`from` is not accepted** (`400`). The caller ID always comes from the selection.
+- **`selectionId` is added to `/twiml` by the server.** Any `params.selectionId` you send is overwritten.
+
+## Selection checks
+
+| Check | Rejection | Status |
+|---|---|---|
+| Selection exists | `selection_not_found` | 404 |
+| Its outcome is `granted` (not `denied`, `error` or `released`) | `selection_not_granted:<outcome>` | 409 |
+| `to` matches its `destination` | `destination_mismatch` | 409 |
+| Created within `CALLER_ID_SELECTION_MAX_AGE_SECONDS` (default 24h) | `selection_expired` | 409 |
+| Its lease (scenario 2) is still active | `lease_not_active` | 409 |
+
+- **A selection can place more than one call** (retries, redials). Each call is audited separately.
+- **To get a fresh caller ID**, call `/caller-id/selection` again. For an existing lease it returns the same number.
+
+## Responses
+
+| Status | `status` | When |
+|---|---|---|
+| `201` | `placed` | Twilio accepted the call |
+| `400` | `failed` | Invalid body |
+| `404` / `409` | `rejected` | A selection check failed |
+| `400` / `502` | `failed` | Twilio rejected or errored |
+
+- **Every response after validation includes an `attemptId`.**
+- **If the call was placed but the audit write failed,** you still get `201 placed` with `attemptId: null`, and an error is logged. The call is live, so retrying would dial the business twice.
+
+## Audit trail: `outbound_call_attempts`
+
+Every invocation that passes body validation gets one row.
+
+| Column | Notes |
+|---|---|
+| `attempt_id` | `OC…`; returned as `attemptId` |
+| `selection_id` | The selection used, which ties the call back to `caller_id_selections` |
+| `external_customer_id`, `caller_id`, `destination` | Copied from the selection |
+| `outcome` | `placed` \| `rejected` \| `error` |
+| `reason` | Why it was rejected or errored |
+| `call_sid` | Set when placed |
+| `call_status` | Latest status callback (`ringing`, `completed`, `busy`…) |
+
+- **Full history of one call:** `caller_id_selections` (who got the number, and why) → `outbound_call_attempts` (each dial) → `call_status`.
 
 ## What happens
 
-1. `calls.create`:
-   - `url = /twiml?<params>`
-   - a status callback
-   - AMD, if enabled
-2. When someone answers, Twilio POSTs to `/twiml` with `Direction=outbound-api` and, with AMD on, `AnsweredBy`.
-3. `/twiml` behaves as for an inbound call. See [conference-calls.md](conference-calls.md).
+1. Check the selection; a rejection is audited.
+2. `calls.create`:
+   - `from` = the selection's caller ID
+   - `url` = `/twiml?selectionId=…&<params>`
+   - a status callback, plus AMD if enabled
+3. Audit the placed call.
+4. When someone answers, `/twiml` binds the call to the customer through the `selectionId`, then continues as for an inbound call. See [conference-calls.md](conference-calls.md) and [../caller-id/routing.md](../caller-id/routing.md).
 
 ## Answering machine detection (AMD)
 
@@ -52,9 +97,8 @@ curl -X POST https://<domain>/functions/place-outbound-call \
 ## Status callback: `POST /functions/place-outbound-call/status`
 
 - Twilio webhook, signature validated.
-- Events: `initiated`, `ringing`, `answered`, `completed`.
-- `busy`, `no-answer`, `failed` and `canceled` are logged as warnings ("did not connect").
-- **Logging only for now.** `/twiml` never ran for these calls, so there's nothing to clean up.
+- **Events:** `initiated`, `ringing`, `answered`, `completed`. The latest status is written to the attempt's `call_status`.
+- **Not connected:** `busy`, `no-answer`, `failed` and `canceled` are logged as warnings. `/twiml` never ran, so there's nothing to clean up.
 
 ## Direction and phone numbers
 
