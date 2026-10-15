@@ -18,7 +18,7 @@ function Flow({ steps }) {
       (s, i) => html`
         ${i > 0 && html`<div class="flow-arrow" aria-hidden="true">→</div>`}
         <div class=${`flow-step flow-${s.tone ?? 'step'}`}>
-          ${s.n && html`<div class="flow-n">${s.n}</div>`}
+          ${s.n && html`<div class="flow-n">STEP ${String(s.n).padStart(2, '0')}</div>`}
           <div class="flow-title">${s.title}</div>
           ${s.detail && html`<div class="flow-detail">${s.detail}</div>`}
         </div>
