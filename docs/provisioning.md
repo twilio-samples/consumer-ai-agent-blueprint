@@ -23,14 +23,6 @@
 - **Re-running adds `--count` more** numbers. It doesn't top up to a target.
 - After your public domain changes, re-point the pool numbers' Voice URLs (TODO: script it).
 
-## Current inventory (this account)
-
-| Pool | Numbers |
-|---|---|
-| Leased | 5 (+15592459515, +15592381881, +15592458630, +16413693655, +15592490637) |
-| One-way | 3 (+12294666359, +18782512449, +13183748823) |
-| Dedicated | Bought on demand per customer (none yet) |
-
 ## Shortlist (not scripted yet)
 
 - **Re-point pool numbers** after a domain change.

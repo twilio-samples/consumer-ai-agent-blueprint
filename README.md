@@ -88,3 +88,4 @@ npm install && cp .env.example .env     # then follow docs/quickstart.md
 - Single process: SQLite, the in-memory call cache and the lease sweeper don't share state across nodes.
 - No LLM: the agent replies with a fixed placeholder message (and can bridge the customer in on request). Replace it in `src/index.ts`.
 - Device Intelligence isn't implemented.
+- Bridging the customer into a call needs an approved Trust Hub Business Profile. Until then Twilio's concurrency limit blocks the third leg: you hear a busy tone and the customer isn't dialled. See [Twilio approvals](docs/twilio-approvals.md#voice-concurrency-required-for-bridging).

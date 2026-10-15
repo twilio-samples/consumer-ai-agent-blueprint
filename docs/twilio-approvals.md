@@ -10,21 +10,19 @@ Until a package is approved, its check is stored as `unavailable` with the Twili
 | Device Intelligence | Private beta through your Twilio account team | Varies | `device_intel_status = skipped` |
 | Line Type (Canada) | NPAC data access approval | Varies | Error 60601 for Canadian numbers |
 
-## Voice concurrency (Primary Customer Profile)
+## Voice concurrency: required for bridging
 
-- A bridged call has **three legs at once**: the business, the AI agent and the customer. Every leg counts toward the account's concurrent call limit.
-- Trial accounts, and upgraded accounts **without an approved Primary Customer Profile**, have reduced concurrency. The bridged leg then fails immediately with **10004** (call concurrency limit exceeded) and the customer's phone never rings.
-- Fix: submit a Business **Primary Customer Profile** in Trust Hub. For more capacity than that, contact Twilio Support or your account team.
-- Seen on this account on 2026-10-15: bridge leg failed with 10004.
+**Bridging the customer into a call needs an approved Trust Hub Business Profile.**
+
+- Until a Business **Primary Customer Profile** is approved in Trust Hub, Twilio limits the account's concurrent calls.
+- A bridged call needs **three legs at once**: the business, the AI agent and the customer. That exceeds the limit.
+- **Without the profile:** the customer is never dialled. Twilio rejects their leg with **10004** (call concurrency limit exceeded), and the business hears a busy tone. The agent then apologises that it couldn't connect them.
+- **With an approved profile:** the limit is relaxed automatically, and bridging works with no code or config change.
+- Everything else (two-leg calls: business + AI) works without it.
+- Need more capacity than the approved profile gives? Contact Twilio Support or your account team.
 
 ## KYC (Know Your Customer)
 
 - Twilio verifies your business identity (registration documents and representatives) in Trust Hub.
 - It unlocks sensitive data such as national ID matching.
 - Start in the Console: Trust Hub.
-
-## Current account status (checked 2026-10-13)
-
-- Identity Match: **enabled**. It returned match levels.
-- SIM Swap: **not enabled** (60606).
-- Line Type: enabled.

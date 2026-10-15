@@ -12,6 +12,7 @@ From an empty checkout to an AI placing a call on behalf of an onboarded user.
   - an Account SID and Auth Token (Console → Account info)
   - an **API key and secret** (Console → API keys & tokens → Create API key, type *Standard*)
   - a **voice-capable Twilio phone number**
+  - to try **bridging the customer into a call**: an approved **Trust Hub Business Profile**. Without one, Twilio's concurrency limit blocks the third leg. Everything else works without it. See [twilio-approvals.md](twilio-approvals.md#voice-concurrency-required-for-bridging).
 - **An HTTPS tunnel** to your machine. These steps use [ngrok](https://ngrok.com); any tunnel works.
 - **`jq`**, optional, to make the curl output readable.
 
@@ -289,6 +290,7 @@ To narrow it, add `"type": "business-with-proxy" | "unique" | "on-behalf-of"`, o
 | `409 destination_mismatch` | `to` in place-outbound-call must equal the selection's `destination` |
 | `503 leased_pool_exhausted` | Every leased number already has a lease to that business. Buy more in step 5. |
 | Server won't start: `Missing required environment variable` | Finish steps 3 and 4 |
+| Bridge request: busy tone, customer's phone never rings | No approved Trust Hub Business Profile, so Twilio's concurrency limit rejects the third leg (10004). Get the profile approved; bridging then works with no changes. See [twilio-approvals.md](twilio-approvals.md#voice-concurrency-required-for-bridging). |
 
 ## Prefer a UI?
 

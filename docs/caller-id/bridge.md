@@ -2,6 +2,8 @@
 
 Brings the customer (the "primary user") into a live business call, e.g. when the business needs them to authorise something or prove who they are.
 
+> **Requires an approved Trust Hub Business Profile.** Until one is approved, Twilio limits the account's concurrent calls. The bridge is the third leg on the call, so Twilio rejects it (10004): the customer is never dialled and the business hears a busy tone. Once the profile is approved the limit lifts automatically and bridging works with no changes. See [twilio-approvals.md](../twilio-approvals.md#voice-concurrency-required-for-bridging).
+
 - Code: `src/custom-routes/functions/bridge-primary-user/`
   - `.utils/bridge.ts`: the logic
   - `index.ts`: the HTTP route and the TAC tool
@@ -38,7 +40,7 @@ Tuning:
 
 When you connect an LLM, delete the block and `src/agent/`, and register the tool with the model.
 
-**To try it:** place a call in any scenario, answer as the business, and say "can you bridge in the customer". The onboarded user's phone rings from the caller ID for that scenario (see below).
+**To try it:** place a call in any scenario, answer as the business, and say "can you bridge in the customer". The onboarded user's phone rings from the caller ID for that scenario (see below). This needs an approved Business Profile (see the note at the top); without one you'll hear a busy tone and the agent's apology.
 
 ## What it does
 
@@ -72,7 +74,7 @@ On a failure:
 - Each failed leg is announced once, even if both signals arrive.
 
 - The wording is in `FAILURE_MESSAGES`.
-- A common `failed` cause on new accounts is **10004, call concurrency limit**: a bridge needs three simultaneous legs (business, AI, customer). See [twilio-approvals.md](../twilio-approvals.md).
+- The usual `failed` cause on accounts without an approved Business Profile is **10004, call concurrency limit**: a bridge needs three simultaneous legs (business, AI, customer). See [twilio-approvals.md](../twilio-approvals.md#voice-concurrency-required-for-bridging).
 
 ## Refusals
 
