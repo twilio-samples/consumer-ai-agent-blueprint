@@ -165,9 +165,7 @@ async function main(): Promise<void> {
         return "Of course. I'm calling them now to bring them into this call. Please hold for a moment.";
       }
       // What the LLM would say back after reading the tool's error.
-      return result.error === 'bridge_requires_business_with_proxy'
-        ? "I'm sorry, I can't bring them into this call. I'm happy to help with anything else, or pass on a message."
-        : "I'm sorry, I wasn't able to reach them just now. Can I help with anything else, or take a message?";
+      return "I'm sorry, I wasn't able to reach them just now. Can I help with anything else, or take a message?";
     }
     // ===================== END DEMO: bridge tool stand-in =====================
 

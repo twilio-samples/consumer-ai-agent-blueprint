@@ -21,7 +21,7 @@
 - **Expiry:** checked when a lease is read, plus a sweeper every `CALLER_ID_LEASE_SWEEP_INTERVAL_MS`. After that the number is free for the next lease to that business.
 - **Early end:** `POST /caller-id/release`, for all of a customer's leases, one business, or one lease. See [release.md](release.md).
 - **Exhaustion:** `503 leased_pool_exhausted` means every pool number already has a lease to *that business*. Overflow is a TODO.
-- **Bridge:** scenario 2 only. Uses the leased number as caller ID, which is expected to carry CNAM branding. See [bridge.md](bridge.md).
+- **Bridge:** uses the leased number as caller ID, which is expected to carry CNAM branding. Every scenario can bridge; see [bridge.md](bridge.md#caller-id-per-scenario) for the caller ID each one uses.
 
 ## 3. Business one-way
 

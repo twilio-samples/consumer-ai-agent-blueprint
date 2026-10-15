@@ -35,7 +35,9 @@ POST /functions/place-outbound-call  { selectionId, to }   ─► audit (outboun
           ▼
 /twiml binds the call to the customer ─► conference + AI
           ▼
-(scenario 2) the business calls back ─► the same customer's agent ─► can bridge the user in
+(scenario 2) the business calls back ─► the same customer's agent
+          ▼
+(any scenario) the business asks for the customer ─► the agent bridges them into the call
           ▼
 POST /caller-id/release ─► leases released / dedicated number released from Twilio /
                           verified caller ID removed from the account ─► audit (released)

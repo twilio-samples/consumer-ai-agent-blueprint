@@ -1,4 +1,4 @@
-# Bridge the primary user (scenario 2)
+# Bridge the primary user
 
 Brings the customer (the "primary user") into a live business call, e.g. when the business needs them to authorise something or prove who they are.
 
@@ -37,7 +37,7 @@ Tuning:
 
 When you connect an LLM, delete the block and `src/agent/`, and register the tool with the model.
 
-**To try it:** place a scenario 2 (business-with-proxy) call, answer as the business, and say "can you bridge in the customer". The onboarded user's phone rings from the leased number. In other scenarios the agent says it can't bring them in, because bridging requires a lease.
+**To try it:** place a call in any scenario, answer as the business, and say "can you bridge in the customer". The onboarded user's phone rings from the caller ID for that scenario (see below).
 
 ## What it does
 
@@ -45,14 +45,14 @@ When you connect an LLM, delete the block and `src/agent/`, and register the too
 2. Look up who to dial, from the server only. **Input never supplies a phone number:**
    - the customer comes from `externalCustomerId` in the call context
    - their number comes from `onboarding_users.phone_number`
-   - the caller ID comes from the lease's pool number
+   - the caller ID depends on the scenario (see [Caller ID per scenario](#caller-id-per-scenario))
 3. `participants.create` with:
-   - `from`: leased number
+   - `from`: that caller ID
    - `to`: the customer
    - `label`: `primary-user`
    - `beep: onEnter`, `endConferenceOnExit: false`
    - `statusCallback`: `/functions/bridge-primary-user/status?conferenceName=…`
-4. Mark the lease touched (`context.lastBridgeAt`).
+4. Scenario 2 only: mark the lease touched (`context.lastBridgeAt`).
 
 ## If the customer can't be reached
 
@@ -80,13 +80,25 @@ On a failure:
 | `conference_not_found` | 404 |
 | `conference_not_started` | 409 |
 | `call_not_bound_to_customer` | 409 |
-| `bridge_requires_business_with_proxy` | 409 |
-| `lease_not_active` | 409 |
+| `call_has_no_caller_id_scenario` | 409 |
+| `lease_not_active` (scenario 2) | 409 |
+| `one_way_number_unknown` (scenario 3: the call's number isn't in the one-way pool) | 409 |
+| `dedicated_number_not_assigned` (scenario 4) | 409 |
+| `one_way_pool_empty` (scenario 1) | 503 |
 | `customer_not_onboarded` | 409 |
-| `invalid_primary_user_number` (it's the business or the pool number) | 409 |
+| `invalid_primary_user_number` (it's the business, or the chosen caller ID) | 409 |
 | `participant_create_failed` | 502 |
 
-## Why the leased number is the caller ID
+## Caller ID per scenario
 
-- **Never the customer's own number:** you can't call someone from their own number.
-- **Leased numbers are expected to carry the AI company's branding** (CNAM, the caller name shown on screen).
+The number the customer sees when their phone rings:
+
+| Scenario | Caller ID for the bridge | Why |
+|---|---|---|
+| 1 · On behalf of | A one-way pool number (least recently used) | The call itself uses the customer's own number, and you can't call someone from their own number |
+| 2 · Business with proxy | The leased number | Expected to carry the AI company's branding (CNAM, the caller name shown on screen) |
+| 3 · Business one-way | The one-way number this call is using | Already the number on this call |
+| 4 · Unique | The customer's dedicated number | Their own agent number, so they'll recognise it |
+
+- **Never the customer's own number.**
+- The choice is in `bridgeCallerId()` in `.utils/bridge.ts`.

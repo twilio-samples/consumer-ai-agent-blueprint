@@ -1,5 +1,5 @@
 /**
- * Bridge the primary user into a live business-with-proxy call.
+ * Bridge the primary user into a live call (any caller-ID scenario).
  *
  * Two entry points over one implementation (`.utils/bridge.ts`):
  *   - HTTP:  POST /functions/bridge-primary-user  { "conferenceName": "CA..." }
