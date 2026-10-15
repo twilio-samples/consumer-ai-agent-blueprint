@@ -173,26 +173,38 @@ details summary { cursor: pointer; color: var(--link); font-size: 0.86rem; }
 .auth-card p { color: var(--dim); }
 
 /* Guide */
-.guide h2:first-child { margin-top: 0; }
+.guide { display: flex; flex-direction: column; gap: 2rem; }
+.guide-intro { width: 100%; }
+.guide .guide-intro p { max-width: none; }
+.guide-intro .lede { color: var(--dim); font-size: 1.02rem; line-height: 1.65; margin: 0 0 0.6rem; }
+.guide-intro b { color: var(--ink); font-weight: 600; }
+.guide-section { --section: var(--accent); --section-bg: var(--accent-soft); background: var(--panel); border: 1px solid var(--line); border-top: 4px solid var(--section); border-radius: 12px; padding: 1.4rem 1.6rem 1.6rem; }
+.guide-inbound { --section: var(--info); --section-bg: var(--info-bg); }
+.guide-section h2 { margin: 0.55rem 0 1rem; }
+.guide-section h3 { margin-top: 1.5rem; }
+.guide-section .flow { background: var(--bg); }
+.guide-section .flow-step { flex: 0 1 230px; min-width: 150px; }
+.guide-section .flow-step:not(.flow-good, .flow-notice, .flow-decision) { background: var(--panel); }
+.eyebrow { display: inline-block; font-family: var(--font-m); font-size: 0.72rem; font-weight: 500; text-transform: uppercase; letter-spacing: 0.08em; color: var(--section); background: var(--section-bg); padding: 0.2rem 0.75rem; border-radius: 999px; }
 .guide p { color: var(--dim); max-width: 760px; }
 .flow { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; margin: 0.6rem 0 1.25rem; padding: 1.1rem 1.25rem; background: var(--panel); border: 1px dotted var(--line); border-radius: 6px; }
-.flow-step { border: 1px solid var(--line); border-top: 3px solid var(--accent); border-radius: var(--radius); padding: 0.75rem 0.95rem; background: var(--bg); min-width: 170px; max-width: 280px; }
-.flow-n { font-family: var(--font-m); font-size: 0.7rem; letter-spacing: 0.08em; color: var(--accent); margin-bottom: 0.3rem; }
+.flow-step { border: 1px solid var(--line); border-top: 3px solid var(--section, var(--accent)); border-radius: var(--radius); padding: 0.75rem 0.95rem; background: var(--bg); min-width: 170px; max-width: 280px; }
+.flow-n { font-family: var(--font-m); font-size: 0.7rem; letter-spacing: 0.08em; color: var(--section, var(--accent)); margin-bottom: 0.3rem; }
 .flow-title { font-weight: 700; font-size: 0.93rem; }
 .flow-detail { font-size: 0.8rem; color: var(--dim); margin-top: 0.25rem; }
 .flow-arrow { display: flex; align-items: center; color: var(--muted); font-size: 1.3rem; }
-.flow-good { border-top-color: var(--good); background: linear-gradient(var(--good-bg), var(--good-bg)), var(--bg); }
+.flow-good { border-top-color: var(--good); background: linear-gradient(var(--good-bg), var(--good-bg)), var(--bg) }
 .flow-good .flow-n { color: var(--good); }
-.flow-notice { border-top-color: var(--warn); background: linear-gradient(var(--warn-bg), var(--warn-bg)), var(--bg); }
+.flow-notice { border-top-color: var(--warn); background: linear-gradient(var(--warn-bg), var(--warn-bg)), var(--bg) }
 .flow-notice .flow-n { color: var(--warn); }
-.flow-decision { border-style: dashed; border-top-style: solid; border-top-color: var(--violet); background: linear-gradient(var(--violet-bg), var(--violet-bg)), var(--bg); }
+.flow-decision { border-style: dashed; border-top-style: solid; border-top-color: var(--violet); background: linear-gradient(var(--violet-bg), var(--violet-bg)), var(--bg) }
 .flow-decision .flow-n { color: var(--violet); }
 .fork { display: flex; flex-direction: column; gap: 0.55rem; justify-content: center; }
 .fork-branch { display: flex; align-items: center; gap: 0.45rem; }
 .fork-label { font-family: var(--font-m); font-size: 0.66rem; font-weight: 500; text-transform: uppercase; letter-spacing: 0.05em; padding: 0.12rem 0.5rem; border-radius: 999px; }
 .fork-yes { background: var(--good-bg); color: var(--good); }
 .fork-no { background: var(--bad-bg); color: var(--bad); }
-.scenario-legend { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0 2rem; font-size: 0.86rem; margin: 0.5rem 0 1.25rem; color: var(--dim); }
+.scenario-legend { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0 2rem; font-size: 0.86rem; margin: 0.5rem 0 0; color: var(--dim); }
 .scenario-legend > * { padding: 0.55rem 0; border-bottom: 1px dotted var(--line); }
 .scenario-legend strong { color: var(--ink); font-weight: 600; }
 .table td.small { overflow-wrap: anywhere; min-width: 220px; }
