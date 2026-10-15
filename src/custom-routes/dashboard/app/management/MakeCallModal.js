@@ -12,6 +12,7 @@ import { Modal } from '../components/Modal.js';
 import { api } from '../lib/api.js';
 import { SCENARIOS, errorText, scenarioLabel } from '../lib/format.js';
 import { Badge, Button, Field, Notice, html } from '../lib/ui.js';
+import { CallParamsFields, useCallParams } from './CallParamsFields.js';
 
 /** Which extra fields each scenario needs. */
 const SCENARIO_FIELDS = {
@@ -32,10 +33,9 @@ const LEASE_PRESETS = [
 export function MakeCallModal({ user, onClose, onDone, initialType }) {
   const [type, setType] = useState(initialType ?? 'business-one-way');
   const [to, setTo] = useState('');
-  const [welcomeGreeting, setWelcomeGreeting] = useState(`Hi, I'm an AI assistant calling on behalf of ${user.externalCustomerId}.`);
   const [leaseTtlSeconds, setLeaseTtlSeconds] = useState(7200);
   const [purpose, setPurpose] = useState('');
-  const [extraParams, setExtraParams] = useState('');
+  const callParams = useCallParams(user);
 
   const [step, setStep] = useState('form'); // form | verifying | busy | done
   const [pending, setPending] = useState(null);
@@ -44,16 +44,6 @@ export function MakeCallModal({ user, onClose, onDone, initialType }) {
 
   const fields = SCENARIO_FIELDS[type];
   const validTo = /^\+[1-9]\d{6,14}$/.test(to.trim());
-
-  /** Extra ConversationRelay params as key=value lines. */
-  function parseExtra() {
-    const out = {};
-    for (const line of extraParams.split('\n')) {
-      const i = line.indexOf('=');
-      if (i > 0) out[line.slice(0, i).trim()] = line.slice(i + 1).trim();
-    }
-    return out;
-  }
 
   async function selectAndCall() {
     setError(null);
@@ -75,7 +65,7 @@ export function MakeCallModal({ user, onClose, onDone, initialType }) {
       const call = await api.placeCall({
         selectionId: sel.data.selectionId,
         to: to.trim(),
-        params: { ...parseExtra(), ...(welcomeGreeting.trim() && { welcomeGreeting: welcomeGreeting.trim() }) },
+        params: callParams.params(),
       });
       setResult({ selection: sel.data, call: call.data });
       setStep('done');
@@ -152,13 +142,7 @@ export function MakeCallModal({ user, onClose, onDone, initialType }) {
                   <//>`}
               </div>
 
-              <h3 class="section-title">ConversationRelay parameters</h3>
-              <${Field} label="Welcome greeting" hint="What the AI says when the call connects">
-                <textarea rows="2" value=${welcomeGreeting} onInput=${(e) => setWelcomeGreeting(e.target.value)}></textarea>
-              <//>
-              <${Field} label="Other parameters" hint="One per line, key=value (e.g. language=es-ES, voice=…). Passed to the call context.">
-                <textarea rows="2" value=${extraParams} onInput=${(e) => setExtraParams(e.target.value)} placeholder="language=en-US"></textarea>
-              <//>
+              <${CallParamsFields} state=${callParams} />
             `}
       ${error && html`<${Notice} tone="bad">${errorText(error)}<//>`}
     <//>

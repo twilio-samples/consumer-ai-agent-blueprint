@@ -8,7 +8,7 @@ import { Badge, Button, ErrorBadge, JsonBlock, html } from '../lib/ui.js';
 
 const COLUMNS = 9;
 
-function Holdings({ user, onRelease }) {
+function Holdings({ user, onRelease, onCallAgain }) {
   const { leases, dedicated, verifiedCallerId } = user.holdings;
   const selections = user.activeSelections;
   const nothing = !leases.length && !dedicated && !verifiedCallerId && !selections.length;
@@ -53,7 +53,7 @@ function Holdings({ user, onRelease }) {
             <td>${scenarioLabel(s.type)} → <code>${s.destination}</code> · ${s.calls_placed} call(s)</td>
             <td>${formatTime(s.created_at)}</td>
             <td class="muted" title="Can place calls until then; the number itself may stay held longer">${relative(s.expires_at)}</td>
-            <td></td>
+            <td><${Button} small onClick=${() => onCallAgain(s)} title="Place another call on this selection (same caller ID, same business)">Call again<//></td>
           </tr>`,
         )}
       </tbody>
@@ -61,7 +61,7 @@ function Holdings({ user, onRelease }) {
   `;
 }
 
-export function UserRow({ user, expanded, onToggle, onVerify, onCall, onEdit, onDelete, onRelease }) {
+export function UserRow({ user, expanded, onToggle, onVerify, onCall, onCallAgain, onEdit, onDelete, onRelease }) {
   const c = user.checks;
   const holdingCount =
     user.holdings.leases.length + (user.holdings.dedicated ? 1 : 0) + (user.holdings.verifiedCallerId ? 1 : 0);
@@ -105,7 +105,7 @@ export function UserRow({ user, expanded, onToggle, onVerify, onCall, onEdit, on
             </details>
           </div>
           <h4 class="section-title">Holds & active selections</h4>
-          <${Holdings} user=${user} onRelease=${onRelease} />
+          <${Holdings} user=${user} onRelease=${onRelease} onCallAgain=${onCallAgain} />
         </td>
       </tr>`}
     <//>

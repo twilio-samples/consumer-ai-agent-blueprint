@@ -47,6 +47,8 @@ const ALLOWED = new Set([
   'tabs/AuditTab.js',
   'management/UserRow.js',
   'management/AddUserModal.js',
+  'management/CallAgainModal.js',
+  'management/CallParamsFields.js',
   'management/VerifyOtpModal.js',
   'management/MakeCallModal.js',
 ]);

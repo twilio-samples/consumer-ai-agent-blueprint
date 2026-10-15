@@ -6,6 +6,7 @@
  *        Edit       -> AddUserModal (prefilled; warns it updates the existing user)
  *        Delete     -> confirm -> DELETE /onboarding/users/:id (releases numbers first)
  *   expand a row    -> details + what they hold (release buttons) + active selections
+ *        Call again -> CallAgainModal        (another call on that selection; no new selection)
  */
 import { useMemo, useState } from 'react';
 import { api } from '../lib/api.js';
@@ -13,6 +14,7 @@ import { errorText } from '../lib/format.js';
 import { usePolling } from '../lib/hooks.js';
 import { Button, Empty, Notice, html } from '../lib/ui.js';
 import { AddUserModal } from '../management/AddUserModal.js';
+import { CallAgainModal } from '../management/CallAgainModal.js';
 import { MakeCallModal } from '../management/MakeCallModal.js';
 import { UserRow } from '../management/UserRow.js';
 import { VerifyOtpModal } from '../management/VerifyOtpModal.js';
@@ -98,6 +100,7 @@ export function ManagementTab({ onChange }) {
                     onToggle=${() => toggle(u.externalCustomerId)}
                     onVerify=${() => setModal({ kind: 'verify', user: u })}
                     onCall=${() => setModal({ kind: 'call', user: u })}
+                    onCallAgain=${(selection) => setModal({ kind: 'call-again', user: u, selection })}
                     onEdit=${() => setModal({ kind: 'edit', user: u })}
                     onDelete=${() => remove(u)}
                     onRelease=${(body) => release(u, body)}
@@ -120,6 +123,8 @@ export function ManagementTab({ onChange }) {
       html`<${AddUserModal} existingIds=${existingIds} initial=${modal.user} onClose=${close} onDone=${() => (refresh(), close())} />`}
       ${modal?.kind === 'verify' && html`<${VerifyOtpModal} user=${modal.user} onClose=${close} onDone=${refresh} />`}
       ${modal?.kind === 'call' && html`<${MakeCallModal} user=${modal.user} onClose=${close} onDone=${refresh} />`}
+      ${modal?.kind === 'call-again' &&
+      html`<${CallAgainModal} user=${modal.user} selection=${modal.selection} onClose=${close} onDone=${refresh} />`}
     </section>
   `;
 }
