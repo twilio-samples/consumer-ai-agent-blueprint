@@ -44,6 +44,7 @@ Infographics of the flows:
 | Delete a user | **Delete** | `DELETE /onboarding/users/:id` |
 
 - **Rows expand** to show the remaining check details, plus sub-rows for everything the user currently holds (leases, dedicated number, verified caller ID) and their still-usable caller-ID selections. A selection's **Expires** is when it can no longer place calls (`CALLER_ID_SELECTION_MAX_AGE_SECONDS` after it was made).
+- **Twilio error codes** returned by the onboarding checks (OTP, identity match, SIM swap) show as red `error NNNNN` badges. Hover over one for what it means and a link to Twilio's error page. The meanings live in `app/lib/twilio-errors.js`; add a code there if a new one turns up.
 - **Calls are disabled** for users whose onboarding has expired; re-onboard them first.
 - **Existing IDs:** onboarding one that already exists shows a warning, because it **updates** that user:
   - a tier change or an expired record resets the expiry

@@ -37,6 +37,7 @@ const ALLOWED = new Set([
   'lib/api.js',
   'lib/format.js',
   'lib/hooks.js',
+  'lib/twilio-errors.js',
   'lib/ui.js',
   'components/AuthGate.js',
   'components/Tiles.js',

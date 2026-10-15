@@ -208,3 +208,12 @@ details summary { cursor: pointer; color: var(--link); font-size: 0.86rem; }
 .scenario-legend > * { padding: 0.55rem 0; border-bottom: 1px dotted var(--line); }
 .scenario-legend strong { color: var(--ink); font-weight: 600; }
 .table td.small { overflow-wrap: anywhere; min-width: 220px; }
+
+/* Error badge + tooltip (styled like the reference deck's glossary tip) */
+.err { position: relative; display: inline-block; cursor: help; outline: none; }
+.err-tip { display: none; position: absolute; z-index: 30; left: 0; top: calc(100% + 6px); width: 300px; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-top: 3px solid var(--bad); border-radius: var(--radius); padding: 0.8rem 0.95rem; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5); white-space: normal; text-align: left; }
+.err-tip::before { content: ''; position: absolute; left: 0; right: 0; top: -10px; height: 10px; }
+.err:hover .err-tip, .err:focus-within .err-tip { display: block; }
+.err-tip-k { display: block; font-weight: 700; font-size: 0.88rem; margin-bottom: 0.25rem; }
+.err-tip-v { display: block; font-size: 0.82rem; color: var(--dim); line-height: 1.5; }
+.err-tip-more { display: inline-block; margin-top: 0.55rem; font-size: 0.8rem; font-weight: 600; }

@@ -4,7 +4,7 @@
  */
 import { Fragment } from 'react';
 import { formatTime, relative, scenarioLabel } from '../lib/format.js';
-import { Badge, Button, JsonBlock, html } from '../lib/ui.js';
+import { Badge, Button, ErrorBadge, JsonBlock, html } from '../lib/ui.js';
 
 const COLUMNS = 9;
 
@@ -74,8 +74,8 @@ export function UserRow({ user, expanded, onToggle, onVerify, onCall, onEdit, on
         <td><strong>${user.externalCustomerId}</strong></td>
         <td><code>${user.phoneNumber}</code></td>
         <td><${Badge} value=${user.tier} /></td>
-        <td><${Badge} value=${c.possession.status} /></td>
-        <td><${Badge} value=${c.ownership.status} />${c.ownership.summaryScore != null ? html` <span class="muted small">${c.ownership.summaryScore}</span>` : ''}</td>
+        <td><${Badge} value=${c.possession.status} /> <${ErrorBadge} code=${c.possession.errorCode} message=${c.possession.errorMessage} /></td>
+        <td><${Badge} value=${c.ownership.status} /> <${ErrorBadge} code=${c.ownership.errorCode} message=${c.ownership.errorMessage} />${c.ownership.summaryScore != null ? html` <span class="muted small">${c.ownership.summaryScore}</span>` : ''}</td>
         <td>${user.expired ? html`<${Badge} value="expired" />` : relative(user.expiresAt)}</td>
         <td>${holdingCount || html`<span class="muted">0</span>`}</td>
         <td class="row-actions" onClick=${(e) => e.stopPropagation()}>
@@ -92,7 +92,7 @@ export function UserRow({ user, expanded, onToggle, onVerify, onCall, onEdit, on
           <div class="detail-grid">
             <dl class="kv">
               <dt>Line type</dt><dd>${user.lineType ?? '—'} ${user.lineTypeCarrier ? `(${user.lineTypeCarrier})` : ''}</dd>
-              <dt>SIM swap</dt><dd><${Badge} value=${c.simSwap.status} /> ${c.simSwap.errorCode ? html`<span class="muted small">error ${c.simSwap.errorCode}</span>` : ''}</dd>
+              <dt>SIM swap</dt><dd><${Badge} value=${c.simSwap.status} /> <${ErrorBadge} code=${c.simSwap.errorCode} /></dd>
               <dt>Device intel</dt><dd><${Badge} value=${c.deviceIntelligence.status} /></dd>
               <dt>OTP</dt><dd>${c.possession.channel ?? '—'} · sent ${c.possession.sendCount ?? 0}× ${c.possession.approvedAt ? `· approved ${formatTime(c.possession.approvedAt)}` : ''}</dd>
               <dt>Terms</dt><dd>${user.termsVersion} · ${formatTime(user.termsAcceptedAt)}</dd>
