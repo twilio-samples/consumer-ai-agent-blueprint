@@ -26,9 +26,9 @@ export function Tiles({ stats }) {
   return html`
     <div class="tiles">
       <${Tile}
-        label="Registered users"
-        value=${users.total}
-        detail=${`${users.full} full · ${users.trial} trial · ${users.expired} expired · ${users.possessionApproved} OTP approved`}
+        label="Verified caller IDs"
+        value=${verifiedCallerIds.verified}
+        detail=${`${verifiedCallerIds.pending} pending verification`}
       />
       <${Tile}
         label="Leased pool"
@@ -37,21 +37,21 @@ export function Tiles({ stats }) {
           ${`${leasedPool.leasedNumbers} ${leasedPool.leasedNumbers === 1 ? 'number' : 'numbers'} leased · ${leasedPool.activeLeases} active ${leasedPool.activeLeases === 1 ? 'lease' : 'leases'}`}`}
       />
       <${Tile}
-        label="Peak concurrent leases (24h)"
-        value=${html`${peakLeases24h.peak}<span class="tile-of"> / ${peakLeases24h.poolSize}</span>`}
-        detail=${peakLeases24h.peakAt ? `${peakPct}% of pool · ${relative(peakLeases24h.peakAt)}` : 'no leases in 24h'}
-        tone=${peakPct >= 80 ? 'warn' : undefined}
-      />
-      <${Tile}
         label="One-way pool"
         value=${oneWayPool.total}
         detail=${`${oneWayPool.usedLast24h} used in last 24h · never reserved`}
       />
       <${Tile} label="Dedicated numbers" value=${dedicated.assigned} detail="bought on demand, one per user" />
       <${Tile}
-        label="Verified caller IDs"
-        value=${verifiedCallerIds.verified}
-        detail=${`${verifiedCallerIds.pending} pending verification`}
+        label="Registered users"
+        value=${users.total}
+        detail=${`${users.full} full · ${users.trial} trial · ${users.expired} expired · ${users.possessionApproved} OTP approved`}
+      />
+      <${Tile}
+        label="Peak concurrent leases (24h)"
+        value=${html`${peakLeases24h.peak}<span class="tile-of"> / ${peakLeases24h.poolSize}</span>`}
+        detail=${peakLeases24h.peakAt ? `${peakPct}% of pool · ${relative(peakLeases24h.peakAt)}` : 'no leases in 24h'}
+        tone=${peakPct >= 80 ? 'warn' : undefined}
       />
       <${Tile}
         label="Active calls"
