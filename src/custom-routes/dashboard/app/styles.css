@@ -217,3 +217,15 @@ details summary { cursor: pointer; color: var(--link); font-size: 0.86rem; }
 .err-tip-k { display: block; font-weight: 700; font-size: 0.88rem; margin-bottom: 0.25rem; }
 .err-tip-v { display: block; font-size: 0.82rem; color: var(--dim); line-height: 1.5; }
 .err-tip-more { display: inline-block; margin-top: 0.55rem; font-size: 0.8rem; font-weight: 600; }
+
+/* Management > Pools: two pool cards side by side */
+.pool-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; align-items: start; }
+@media (max-width: 860px) { .pool-grid { grid-template-columns: 1fr; } }
+.pool-card { background: var(--panel); border: 1px solid var(--line); border-top: 3px solid var(--accent); border-radius: var(--radius); padding: 1rem 1.1rem; }
+.pool-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; margin-bottom: 0.9rem; }
+.pool-title { margin: 0 0 0.2rem; }
+.pool-table th.check, .pool-table td.check { width: 2rem; }
+.pool-table input[type='checkbox'] { width: auto; accent-color: var(--accent); cursor: pointer; }
+.pool-table input[type='checkbox']:disabled { cursor: not-allowed; }
+.row-in-use td { opacity: 0.6; }
+.pool-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 0.9rem; padding-top: 0.75rem; border-top: 1px dotted var(--line); }

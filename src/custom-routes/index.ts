@@ -7,7 +7,8 @@
  *   caller-id/selection/            pick a caller ID per scenario (leased / one-way / dedicated)
  *   caller-id/release/              release the number(s) held for an external customer
  *   caller-id/verification-status/  Twilio callback for on-behalf-of caller ID verification
- *   functions/bridge-primary-user/  add the end user to a live leased-number call (+ TAC tool)
+ *   functions/bridge-primary-user/  add the end user to a live call (+ TAC tool)
+ *   provisioning/                   grow / shrink the leased and one-way number pools
  *   dashboard/                      operator UI at /dashboard + read-only reporting APIs
  *   common/.utils/                  shared helpers (signature + API key auth, TwiML)
  *
@@ -24,6 +25,7 @@ import { callerIdSelectionRoutes } from './caller-id/selection/index.js';
 import { callerIdVerificationStatusRoutes } from './caller-id/verification-status/index.js';
 import { placeOutboundCallRoutes } from './functions/place-outbound-call/index.js';
 import { onboardingRoutes } from './onboarding/index.js';
+import { provisioningRoutes } from './provisioning/index.js';
 import type { CustomRouteModule } from './types.js';
 
 export const customRoutes: CustomRouteModule[] = [
@@ -34,6 +36,7 @@ export const customRoutes: CustomRouteModule[] = [
   callerIdReleaseRoutes,
   callerIdVerificationStatusRoutes,
   bridgePrimaryUserRoutes,
+  provisioningRoutes,
   dashboardRoutes,
 ];
 

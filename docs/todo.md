@@ -15,7 +15,6 @@
 - **Pool overflow**: when a pool is exhausted, buy more automatically or fall back to another pool.
 - **One-way selection**: use reputation, area-code matching, industry or tier pools (`setOneWayStrategy`).
 - **Dedicated numbers**: release automatically when onboarding expires; cap how many a single account can buy.
-- **Retiring numbers**: `/caller-id/release` only frees a number in the database. Add a way to release it from Twilio and mark it `retired`.
 - **Callback handling**: replace the shared-number message with voicemail and transcription, a human concierge, or in-app delivery.
 - **Single-use selections**: optionally limit a selection to one call (today it can place several, each audited).
 - **Unmatched lease callbacks**: handle a business calling back from a different caller ID (extra business numbers per lease, a lease-picker fallback, or voicemail to the customer).

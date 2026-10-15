@@ -32,6 +32,7 @@ Two kinds of caller, two kinds of auth, both **declared per route** and attached
   - `/onboarding/*`
   - `/caller-id/*`
   - `bridge-primary-user`
+  - `/provisioning/*` (buys and releases numbers, so it spends money: keep the key to operators)
   - `/dashboard/api/*`
 - **The dashboard page itself** (`/dashboard`, `/dashboard/app/*`) is public but holds no data. It asks for the key and keeps it in `sessionStorage` for that tab. Its files are served from an explicit allow-list, so there's no path traversal.
 - **Comparison** uses `timingSafeEqual`, so response timing doesn't leak the key.

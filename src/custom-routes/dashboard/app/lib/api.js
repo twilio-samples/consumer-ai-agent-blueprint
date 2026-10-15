@@ -48,6 +48,7 @@ export const api = {
   auditLeases: () => get('/dashboard/api/audit/leases'),
   auditEvents: (filter = {}) => get(`/dashboard/api/audit/events?${new URLSearchParams({ limit: '300', ...filter })}`),
   activeCalls: () => get('/dashboard/api/calls/active'),
+  pools: () => get('/provisioning/pools'),
 
   // --- writes (product endpoints) -------------------------------------------
   onboard: (body) => request('POST', '/onboarding/new-user', body),
@@ -59,4 +60,7 @@ export const api = {
   selectCallerId: (body) => request('POST', '/caller-id/selection', body),
   placeCall: (body) => request('POST', '/functions/place-outbound-call', body),
   release: (body) => request('POST', '/caller-id/release', body),
+  addPoolNumbers: (pool, body) => request('POST', `/provisioning/pools/${pool}/numbers`, body),
+  deactivatePoolNumbers: (pool, phoneNumbers) =>
+    request('POST', `/provisioning/pools/${pool}/numbers/deactivate`, { phoneNumbers }),
 };

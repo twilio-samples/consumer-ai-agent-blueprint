@@ -316,6 +316,32 @@ export const oneWayPool = {
   },
 };
 
+// --- Pool administration (shared by both pools) ----------------------------------
+
+export type PoolName = 'leased' | 'one-way';
+
+const POOL_TABLES: Record<PoolName, string> = {
+  leased: 'leased_pool_numbers',
+  'one-way': 'one_way_pool_numbers',
+};
+
+/** Active numbers in a pool with their Twilio SID; for the provisioning APIs. */
+export const poolNumbers = {
+  get(pool: PoolName, phoneNumber: string): { phoneNumber: string; phoneSid: string; status: string } | undefined {
+    const row = getDb()
+      .prepare(`SELECT phone_number, phone_sid, status FROM ${POOL_TABLES[pool]} WHERE phone_number = ?`)
+      .get(phoneNumber) as { phone_number: string; phone_sid: string; status: string } | undefined;
+    return row && { phoneNumber: row.phone_number, phoneSid: row.phone_sid, status: row.status };
+  },
+
+  /** Take a number out of service. The row stays, as history for leases and selections. */
+  retire(pool: PoolName, phoneNumber: string): void {
+    getDb()
+      .prepare(`UPDATE ${POOL_TABLES[pool]} SET status = 'retired', updated_at = ? WHERE phone_number = ?`)
+      .run(nowIso(), phoneNumber);
+  },
+};
+
 // --- Scenario 4: dedicated numbers ----------------------------------------------
 
 export interface DedicatedNumber {

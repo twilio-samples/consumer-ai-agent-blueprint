@@ -51,6 +51,10 @@ const ALLOWED = new Set([
   'management/CallParamsFields.js',
   'management/VerifyOtpModal.js',
   'management/MakeCallModal.js',
+  'management/UsersView.js',
+  'management/PoolsView.js',
+  'management/PoolList.js',
+  'management/AddPoolNumbersModal.js',
 ]);
 
 async function sendFile(reply: FastifyReply, relative: string): Promise<FastifyReply> {

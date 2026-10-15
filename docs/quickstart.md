@@ -91,6 +91,8 @@ npm run provision:pool -- --pool leased  --count 5
 npm run provision:pool -- --pool one-way --count 3
 ```
 
+Later you can add or deactivate pool numbers from the dashboard (**Management → Pools**) or the `/provisioning/*` API. See [provisioning.md](provisioning.md#number-pools).
+
 - **Each number** has its Voice URL set to `/twiml` and is recorded in the local database (`./data/app.db`).
 - **Optional:** add `--area-code 312` to choose an area code.
 
@@ -288,7 +290,7 @@ To narrow it, add `"type": "business-with-proxy" | "unique" | "on-behalf-of"`, o
 | `401 Unauthorized` | `Authorization: Bearer` doesn't match `FUNCTIONS_API_KEY` |
 | `403 denied` from selection | Not onboarded, onboarding expired, or (scenario 1) OTP not approved. Check `reasons`. |
 | `409 destination_mismatch` | `to` in place-outbound-call must equal the selection's `destination` |
-| `503 leased_pool_exhausted` | Every leased number already has a lease to that business. Buy more in step 5. |
+| `503 leased_pool_exhausted` | Every leased number already has a lease to that business. Buy more in step 5, or from the dashboard (**Management → Pools**). |
 | Server won't start: `Missing required environment variable` | Finish steps 3 and 4 |
 | Bridge request: busy tone, customer's phone never rings | No approved Trust Hub Business Profile, so Twilio's concurrency limit rejects the third leg (10004). Get the profile approved; bridging then works with no changes. See [twilio-approvals.md](twilio-approvals.md#voice-concurrency-required-for-bridging). |
 

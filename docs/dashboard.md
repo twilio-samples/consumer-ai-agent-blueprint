@@ -34,6 +34,10 @@ Infographics of the flows:
 
 ### Management tab
 
+Two sub-tabs: **Users** and **Pools**.
+
+#### Users
+
 | Action | Where | Calls |
 |---|---|---|
 | Onboard a user | **+ Onboard user** | `POST /onboarding/new-user`, then opens Verify |
@@ -58,6 +62,20 @@ Infographics of the flows:
 | 2 · Business with proxy | Business phone number, lease length, purpose |
 | 3 · Business one-way | Business phone number |
 | 4 · Unique | Business phone number |
+
+#### Pools
+
+The leased pool and the one-way pool, side by side.
+
+| Action | Where | Calls |
+|---|---|---|
+| Add numbers | **+ Add numbers** on a pool → how many (default 1), country (default US), optional area code, number contains, state, city → **Preview** or **Buy** | `POST /provisioning/pools/:pool/numbers` |
+| Deactivate numbers | Tick free numbers → **Deactivate** → confirm | `POST /provisioning/pools/:pool/numbers/deactivate` |
+
+- **Numbers in use can't be ticked.** They show **in use** and why (e.g. "1 active lease", "on a call", "1 usable selection"). The server checks again before releasing anything.
+- **Deactivate** releases the number from your Twilio account, so billing stops. It can't be undone.
+- Dedicated numbers (scenario 4) aren't pooled: release them from a user in **Users**.
+- See [provisioning.md](provisioning.md#api-provisioning) for the API.
 
 - **Every scenario also has:**
   - **Welcome greeting:** what the AI says when the call connects
@@ -92,7 +110,8 @@ src/custom-routes/dashboard/
     lib/              api.js (client), hooks.js (polling, actions), ui.js (htm + primitives), format.js
     components/       AuthGate, Tiles, Modal
     tabs/             GuideTab, ManagementTab, AuditTab
-    management/       UserRow, AddUserModal, VerifyOtpModal, MakeCallModal
+    management/       UsersView (Users sub-tab), UserRow, AddUserModal, VerifyOtpModal, MakeCallModal,
+                      CallAgainModal, CallParamsFields; PoolsView (Pools sub-tab), PoolList, AddPoolNumbersModal
 ```
 
 - **No build step:** React 18 and [htm](https://github.com/developit/htm) (JSX-like tagged templates) load from `esm.sh` through an import map. Editing a file and refreshing the browser is enough.
