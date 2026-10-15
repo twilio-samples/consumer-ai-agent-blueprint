@@ -2,7 +2,7 @@
 
 A blueprint for a **consumer AI agent that makes and takes phone calls on behalf of a person**. It's built on [Twilio Agent Connect](https://github.com/twilio/twilio-agent-connect-typescript) (TAC 2.4.0, TypeScript).
 
-The AI's "brain" is a placeholder: an echo stub you replace with your LLM. Everything around it is real: phone calls, verifying who the user is, choosing which number to call from, and routing callbacks.
+The AI's "brain" is a placeholder: it replies with a fixed message saying it isn't connected to an LLM, and you replace it with your LLM. Everything around it is real: phone calls, verifying who the user is, choosing which number to call from, and routing callbacks.
 
 ## What it provides
 
@@ -86,5 +86,5 @@ npm install && cp .env.example .env     # then follow docs/quickstart.md
 ## Demo limits
 
 - Single process: SQLite, the in-memory call cache and the lease sweeper don't share state across nodes.
-- No LLM: replace the echo stub in `src/index.ts`.
+- No LLM: the agent replies with a fixed placeholder message (and can bridge the customer in on request). Replace it in `src/index.ts`.
 - Device Intelligence isn't implemented.

@@ -11,8 +11,8 @@
  *        `config.twilioWebhook` -> Twilio signature validation
  *        `config.requireApiKey` -> Bearer FUNCTIONS_API_KEY
  *   6. custom routes from `src/custom-routes`
- *   7. the agent's `onMessageReady` handler (echo stub + a DEMO stand-in for
- *      the LLM's bridge_primary_user tool call - see the fenced block)
+ *   7. the agent's `onMessageReady` handler (placeholder reply + a DEMO stand-in
+ *      for the LLM's bridge_primary_user tool call - see the fenced block)
  */
 import 'dotenv/config';
 import formbody from '@fastify/formbody';
@@ -97,8 +97,9 @@ async function main(): Promise<void> {
   }
 
   // --- Agent -----------------------------------------------------------------
-  // Echo stub: proves the per-call params reached the ConversationRelay session.
-  // Replace with your LLM call; `callContext.params` holds every /twiml query param.
+  // Placeholder agent: no LLM is connected, so every reply is a fixed message that
+  // says so (apart from the DEMO bridge block below). Replace it with your LLM call;
+  // `callContext.params` holds every /twiml query param (their keys are logged below).
   //
   // The bridge tool is created once and shared by every call. With a real LLM
   // you'd pass it in the request's tool list (bridgeTool.toOpenAIFormat(), etc.).
@@ -169,12 +170,11 @@ async function main(): Promise<void> {
     }
     // ===================== END DEMO: bridge tool stand-in =====================
 
-    const paramSummary = Object.entries(callContext?.params ?? {})
-      .map(([key, value]) => `${key} is ${value}`)
-      .join(', ');
-    return paramSummary
-      ? `You said: ${message}. This call's parameters are: ${paramSummary}.`
-      : `You said: ${message}.`;
+    // No LLM connected: tell the caller what this demo can do.
+    return (
+      'This is a demo app and is not connected to an LLM. ' +
+      'You can, however, ask me to bridge the customer I represent into the call.'
+    );
   });
 
   // Expire business-with-proxy leases and remove expired on-behalf-of caller IDs

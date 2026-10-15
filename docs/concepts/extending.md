@@ -4,7 +4,7 @@
 
 | Hook | Import from | Default | Use it to |
 |---|---|---|---|
-| `tac.onMessageReady(fn)` | TAC | Echo stub + DEMO bridge-intent stand-in | Plug in your LLM; delete the DEMO block |
+| `tac.onMessageReady(fn)` | TAC | Fixed placeholder reply + DEMO bridge-intent stand-in | Plug in your LLM; delete the DEMO block |
 | `setAuthorityPolicy(fn)` | `custom-routes/caller-id/selection/index.js` | Deny if not onboarded, else allow | Enforce onboarding standards per scenario |
 | `setOneWayStrategy(fn)` | `custom-routes/caller-id/selection/index.js` | Least recently used | Pick one-way numbers by reputation or area code |
 | `setAnsweringMachineHandler(fn)` | `custom-routes/conference/index.js` | Silent hangup | Leave a voicemail |

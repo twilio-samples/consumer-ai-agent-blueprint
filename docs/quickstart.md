@@ -111,7 +111,7 @@ export USER_PHONE="+1…"          # a phone you can answer; it will get an OTP 
 export BUSINESS="+1…"            # a number you're allowed to call, standing in for a business
 ```
 
-**Smoke test (optional):** call your Twilio number. The AI answers. It's an echo stub, so it repeats what you say.
+**Smoke test (optional):** call your Twilio number. The AI answers with your welcome greeting. No LLM is connected, so whatever you say, it replies: "This is a demo app and is not connected to an LLM. You can, however, ask me to bridge the customer I represent into the call." To check that your `/twiml` query parameters reached the call, look for `paramKeys` in the server's `Message ready` log line.
 
 ## 7. Onboard a user
 
@@ -296,6 +296,6 @@ Open **`$BASE/dashboard`** and sign in with your `FUNCTIONS_API_KEY`. It does ev
 
 ## Next steps
 
-- **Add an LLM:** replace the echo stub in `src/index.ts`. See [concepts/extending.md](concepts/extending.md).
+- **Add an LLM:** replace the placeholder reply in `src/index.ts`. See [concepts/extending.md](concepts/extending.md).
 - **Understand the flow:** [services/conference-calls.md](services/conference-calls.md), [caller-id/README.md](caller-id/README.md).
 - **Every setting:** [configuration.md](configuration.md).

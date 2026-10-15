@@ -27,6 +27,7 @@ The blueprint isn't wired to an LLM, so `onMessageReady` in `src/index.ts` has a
 - It matches what the business says against example requests in `src/agent/bridge-intent.ts`, such as "can you bridge in the original caller" or "can I speak to the customer directly".
 - On a confident match it invokes the same `bridge_primary_user` tool object an LLM would call, with the same arguments, then speaks a confirmation or an apology.
 - It bridges at most once per call.
+- Anything else gets the fixed placeholder reply, which tells the caller the demo isn't connected to an LLM but can bridge the customer in.
 
 Tuning:
 
