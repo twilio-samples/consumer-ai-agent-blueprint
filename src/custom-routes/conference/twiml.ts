@@ -86,7 +86,7 @@ export function registerTwimlRoute(app: FastifyInstance, { config }: RouteContex
         // TODO: voicemail / transcription / concierge instead (docs/caller-id/README.md).
         log.info({ callSid, to: body.To, reason: route.reason }, 'Playing static message - no agent for this number');
         recordEvent({ ...eventBase, type: 'call.static_message', data: { reason: route.reason } });
-        return sendTwiml(reply, hangupTwiml(route.message));
+        return sendTwiml(reply, hangupTwiml(route.message, config.say));
       }
 
       await callContextCache.create(conferenceName, {

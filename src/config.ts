@@ -26,7 +26,22 @@ export interface AppConfig {
   outboundAmd: OutboundAmdConfig;
   onboarding: OnboardingConfig;
   callerId: CallerIdConfig;
+  say: SayConfig;
 }
+
+/**
+ * Voice for fixed <Say> messages (shared-number message, AI-unavailable apology),
+ * so they sound like the ConversationRelay agent. ElevenLabs voices use the
+ * `ElevenLabs.<voiceId>` form (public beta); the model is picked by Twilio from
+ * `language`. Default: ConversationRelay's default en-US ElevenLabs voice.
+ */
+export interface SayConfig {
+  voice: string;
+  language: string;
+}
+
+/** ConversationRelay's default en-US voice (twilio.com/docs/voice/conversationrelay/voice-configuration). */
+const DEFAULT_SAY_VOICE = 'ElevenLabs.UgBBYS2sOqTuMpoF3BR0';
 
 export interface CallerIdConfig {
   /** Upper bound on business-with-proxy lease length (default 90 days). */
@@ -105,6 +120,10 @@ export function loadAppConfig(): AppConfig {
       onBehalfOfVerification: loadOnBehalfOfVerification(),
       verifiedCallerIdTtlDays: Number(process.env.VERIFIED_CALLER_ID_TTL_DAYS ?? 30),
       dedicatedAreaCode: process.env.CALLER_ID_DEDICATED_AREA_CODE?.trim() || undefined,
+    },
+    say: {
+      voice: process.env.SAY_VOICE?.trim() || DEFAULT_SAY_VOICE,
+      language: process.env.SAY_LANGUAGE?.trim() || 'en-US',
     },
   };
 }

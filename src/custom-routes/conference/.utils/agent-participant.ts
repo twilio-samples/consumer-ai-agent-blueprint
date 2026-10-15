@@ -118,7 +118,7 @@ export function createAgentParticipantManager({ config, twilioClient }: AgentPar
     );
     try {
       // conferenceName is the customer leg's CallSid.
-      await twilioClient.calls(conferenceName).update({ twiml: hangupTwiml(AGENT_UNAVAILABLE_MESSAGE) });
+      await twilioClient.calls(conferenceName).update({ twiml: hangupTwiml(AGENT_UNAVAILABLE_MESSAGE, config.say) });
       recordEvent({ type: 'agent.gave_up', callSid: conferenceName, conferenceName, externalCustomerId: context.externalCustomerId, data: { attempts, reason } });
       log.info({ conferenceName }, 'Customer redirected to apology and hangup');
     } catch (err) {

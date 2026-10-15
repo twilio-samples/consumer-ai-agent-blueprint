@@ -30,6 +30,8 @@ All settings are environment variables, usually in `.env`. Template: [`.env.exam
 | `CALLER_ID_SELECTION_MAX_AGE_SECONDS` | `86400` (24h) | How long a selection can place calls |
 | `VERIFIED_CALLER_ID_TTL_DAYS` | `30` | How long an on-behalf-of caller ID stays verified on the account |
 | `CALLER_ID_DEDICATED_AREA_CODE` | any US | Preferred area code for on-demand dedicated numbers |
+| `SAY_VOICE` | `ElevenLabs.UgBBYS2sOqTuMpoF3BR0` | Voice for fixed `<Say>` messages (shared-number message, AI-unavailable apology). The default is ConversationRelay's default en-US ElevenLabs voice, so they sound like the agent. ElevenLabs voices for `<Say>` are in public beta; Polly or Google voice names also work |
+| `SAY_LANGUAGE` | `en-US` | Language for those messages. For ElevenLabs, Twilio picks the model from it (Flash 2.0 for English, 2.5 otherwise) |
 | `CALLER_ID_ON_BEHALF_OF_VERIFICATION` | `required` | `required` verifies the customer's number on the account (maximum security). `skip` is only for accounts set up for it by Twilio sales; leave it at `required` otherwise. |
 
 ## Optional
