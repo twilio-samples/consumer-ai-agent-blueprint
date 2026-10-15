@@ -89,10 +89,13 @@ export function activeHoldingsFor(externalCustomerId: string) {
   };
 }
 
-/** Granted selections still usable for placing calls (within the selection max age). */
+/**
+ * Granted selections still usable for placing calls (within the selection max age).
+ * `expires_at` is when place-outbound-call stops accepting the selection.
+ */
 export function activeSelectionsFor(externalCustomerId: string, maxAgeSeconds: number) {
   const since = new Date(Date.now() - maxAgeSeconds * 1000).toISOString();
-  return db()
+  const rows = db()
     .prepare(
       `SELECT s.selection_id, s.type, s.destination, s.caller_id, s.lease_id, s.created_at,
               (SELECT COUNT(*) FROM outbound_call_attempts a WHERE a.selection_id = s.selection_id AND a.outcome = 'placed') AS calls_placed
@@ -100,7 +103,11 @@ export function activeSelectionsFor(externalCustomerId: string, maxAgeSeconds: n
        WHERE s.external_customer_id = ? AND s.outcome = 'granted' AND s.created_at >= ?
        ORDER BY s.created_at DESC`,
     )
-    .all(externalCustomerId, since);
+    .all(externalCustomerId, since) as { created_at: string }[];
+  return rows.map((r) => ({
+    ...r,
+    expires_at: new Date(new Date(r.created_at).getTime() + maxAgeSeconds * 1000).toISOString(),
+  }));
 }
 
 // --- Audit -------------------------------------------------------------------------

@@ -96,7 +96,7 @@ textarea { resize: vertical; font-family: var(--font-m); font-size: 0.82rem; }
 .btn { font: inherit; font-size: 0.88rem; font-weight: 500; border-radius: 999px; padding: 0.45rem 1rem; border: 1.5px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer; white-space: nowrap; transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease; }
 .btn:hover:not(:disabled) { border-color: var(--accent); }
 .btn:disabled { opacity: 0.4; cursor: not-allowed; }
-.btn-primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.btn-primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .btn-primary:hover:not(:disabled) { background: #ff7385; border-color: #ff7385; }
 .btn-danger { color: var(--bad); }
 .btn-danger:hover:not(:disabled) { background: var(--bad-bg); border-color: transparent; }
@@ -119,7 +119,7 @@ textarea { resize: vertical; font-family: var(--font-m); font-size: 0.82rem; }
 .row-expired td { opacity: 0.5; }
 .chevron { width: 1.5rem; color: var(--accent); }
 .row-actions { white-space: nowrap; display: flex; gap: 0.3rem; justify-content: flex-end; }
-.detail-row > td { background: var(--panel); padding: 0.9rem 0.9rem 1.2rem; border-left: 2px solid var(--accent); }
+.detail-row > td { background: var(--panel); padding: 0.9rem 0.9rem 1.2rem; }
 .detail-grid { display: grid; grid-template-columns: minmax(280px, 1fr) 1fr; gap: 1.5rem; }
 .subtable { width: 100%; border-collapse: collapse; font-size: 0.84rem; background: var(--bg); border: 1px dotted var(--line); border-radius: 6px; }
 .subtable th, .subtable td { padding: 0.45rem 0.6rem; border-bottom: 1px dotted var(--line); text-align: left; color: var(--dim); }

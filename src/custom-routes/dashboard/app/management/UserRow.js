@@ -52,7 +52,7 @@ function Holdings({ user, onRelease }) {
             <td><code>${s.caller_id}</code></td>
             <td>${scenarioLabel(s.type)} → <code>${s.destination}</code> · ${s.calls_placed} call(s)</td>
             <td>${formatTime(s.created_at)}</td>
-            <td class="muted">usable ${relative(new Date(new Date(s.created_at).getTime() + 24 * 3600e3).toISOString())}</td>
+            <td class="muted" title="Can place calls until then; the number itself may stay held longer">${relative(s.expires_at)}</td>
             <td></td>
           </tr>`,
         )}

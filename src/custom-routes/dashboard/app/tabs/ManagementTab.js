@@ -72,7 +72,7 @@ export function ManagementTab({ onChange }) {
         <div class="spacer"></div>
         <${Button} small onClick=${() => setExpanded(new Set(list.map((u) => u.externalCustomerId)))}>Expand all<//>
         <${Button} small onClick=${() => setExpanded(new Set())}>Collapse all<//>
-        <${Button} kind="primary" onClick=${() => setModal({ kind: 'add' })}>+ Onboard user<//>
+        <${Button} small kind="primary" onClick=${() => setModal({ kind: 'add' })}>+ Onboard user<//>
       </div>
 
       ${flash && html`<${Notice} tone=${flash.tone}>${flash.text} <button class="link" onClick=${() => setFlash(null)}>dismiss</button><//>`}
