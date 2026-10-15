@@ -20,7 +20,7 @@
 - **Single-use selections**: optionally limit a selection to one call (today it can place several, each audited).
 - **Unmatched lease callbacks**: handle a business calling back from a different caller ID (extra business numbers per lease, a lease-picker fallback, or voicemail to the customer).
 - **Callback continuity**: use Conversation Memory directly (profile keyed by lease or customer and business) instead of `leases.purpose` and `context`.
-- **Bridge tool**: register `bridge_primary_user` with an LLM once one is wired in.
+- **Bridge tool**: register `bridge_primary_user` with an LLM once one is wired in, then delete the DEMO keyword stand-in in `src/index.ts` and `src/agent/bridge-intent.ts`.
 - **Destination vetting** (from the PDF):
   - confirm the number belongs to a business, using line type
   - block N11, emergency, premium-rate and international numbers

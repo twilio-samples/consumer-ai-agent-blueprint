@@ -11,14 +11,33 @@ Brings the customer (the "primary user") into a live business call, e.g. when th
 | Entry point | Use |
 |---|---|
 | `POST /functions/bridge-primary-user { "conferenceName": "CA…" }` | Testing / external orchestration. API key required. |
-| `createBridgePrimaryUserTool(twilioClient)` | A TAC `defineTool` tool named `bridge_primary_user`, ready to register with an LLM |
+| `createBridgePrimaryUserTool(twilioClient, config)` | A TAC `defineTool` tool named `bridge_primary_user`, ready to register with an LLM |
 
 ```ts
-const tools = [createBridgePrimaryUserTool(twilioClient)];
+const tools = [createBridgePrimaryUserTool(twilioClient, config)];
 openai.chat.completions.create({ tools: tools.map((t) => t.toOpenAIFormat()), … });
 ```
 
 - The agent finds `conferenceName` in its call context (`getCallContext(session).conferenceName`).
+
+## Demo without an LLM
+
+The blueprint isn't wired to an LLM, so `onMessageReady` in `src/index.ts` has a clearly marked **DEMO ONLY** block that stands in for the model's decision:
+
+- It matches what the business says against example requests in `src/agent/bridge-intent.ts`, such as "can you bridge in the original caller" or "can I speak to the customer directly".
+- On a confident match it invokes the same `bridge_primary_user` tool object an LLM would call, with the same arguments, then speaks a confirmation or an apology.
+- It bridges at most once per call.
+
+Tuning:
+
+- **New wording:** add it to `BRIDGE_INTENT_PHRASES`. If it uses a new verb or a new word for the customer, add that to `SYNONYMS`.
+- **Strictness:** `BRIDGE_INTENT_THRESHOLD` (0-1, default 0.75).
+- It only fires if the message asks to connect *and* names the customer ("them", "the client", "the account holder"…), or uses an explicit bridge verb ("can you bridge?", "patch them in"). "Connect me to billing" never fires.
+- The match is lightweight and runs locally, with no model or API calls. It shows the flow; it is not production intent detection.
+
+When you connect an LLM, delete the block and `src/agent/`, and register the tool with the model.
+
+**To try it:** place a scenario 2 (business-with-proxy) call, answer as the business, and say "can you bridge in the customer". The onboarded user's phone rings from the leased number. In other scenarios the agent says it can't bring them in, because bridging requires a lease.
 
 ## What it does
 
@@ -32,7 +51,27 @@ openai.chat.completions.create({ tools: tools.map((t) => t.toOpenAIFormat()), �
    - `to`: the customer
    - `label`: `primary-user`
    - `beep: onEnter`, `endConferenceOnExit: false`
+   - `statusCallback`: `/functions/bridge-primary-user/status?conferenceName=…`
 4. Mark the lease touched (`context.lastBridgeAt`).
+
+## If the customer can't be reached
+
+A successful `participants.create` only means Twilio accepted the request; the customer's leg can still fail seconds later. Two signals report it, and `.utils/bridge-outcome.ts` handles both:
+
+| Signal | Covers |
+|---|---|
+| The leg's own status callback (`/functions/bridge-primary-user/status`) | `busy`, `no-answer`, `failed` after dialling |
+| Conference `participant-leave` with `participant_add_failed` (`/conference/status`) | Rejected before dialling (e.g. **10004**). The leg's status callback never fires in this case |
+
+On a failure:
+
+- A `bridge.failed` event is recorded with the status, error code and which signal reported it.
+- The AI tells the business in the live call, e.g. "their line is busy… can I take a message?"
+- The once-per-call flag is cleared, so the business can ask again.
+- Each failed leg is announced once, even if both signals arrive.
+
+- The wording is in `FAILURE_MESSAGES`.
+- A common `failed` cause on new accounts is **10004, call concurrency limit**: a bridge needs three simultaneous legs (business, AI, customer). See [twilio-approvals.md](../twilio-approvals.md).
 
 ## Refusals
 

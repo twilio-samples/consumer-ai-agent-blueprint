@@ -11,7 +11,8 @@
  *        `config.twilioWebhook` -> Twilio signature validation
  *        `config.requireApiKey` -> Bearer FUNCTIONS_API_KEY
  *   6. custom routes from `src/custom-routes`
- *   7. the agent's `onMessageReady` handler
+ *   7. the agent's `onMessageReady` handler (echo stub + a DEMO stand-in for
+ *      the LLM's bridge_primary_user tool call - see the fenced block)
  */
 import 'dotenv/config';
 import formbody from '@fastify/formbody';
@@ -23,6 +24,9 @@ import { customRoutes } from './custom-routes/index.js';
 import { createApiKeyValidator } from './custom-routes/common/.utils/api-key-auth.js';
 import { createTwilioSignatureValidator } from './custom-routes/common/.utils/twilio-signature.js';
 import { getCallContext } from './custom-routes/conference/index.js';
+import { createBridgePrimaryUserTool } from './custom-routes/functions/bridge-primary-user/index.js';
+import { matchBridgeIntent } from './agent/bridge-intent.js';
+import { callContextCache } from './cache/call-context-cache.js';
 import { removeExpired as removeExpiredCallerIds } from './custom-routes/caller-id/.utils/verified-caller-id.js';
 import { leasedPool } from './db/caller-id-inventory.js';
 import { createChildLogger, logger } from './logger/index.js';
@@ -95,6 +99,11 @@ async function main(): Promise<void> {
   // --- Agent -----------------------------------------------------------------
   // Echo stub: proves the per-call params reached the ConversationRelay session.
   // Replace with your LLM call; `callContext.params` holds every /twiml query param.
+  //
+  // The bridge tool is created once and shared by every call. With a real LLM
+  // you'd pass it in the request's tool list (bridgeTool.toOpenAIFormat(), etc.).
+  const bridgeTool = createBridgePrimaryUserTool(twilioClient, config);
+
   tac.onMessageReady(async ({ conversationId, message, session }) => {
     const callContext = await getCallContext(session);
     log.info(
@@ -108,6 +117,59 @@ async function main(): Promise<void> {
       },
       'Message ready',
     );
+
+    // ========================================================================
+    // DEMO ONLY: STAND-IN FOR AN LLM TOOL CALL (bridge_primary_user)
+    // ------------------------------------------------------------------------
+    // This blueprint is LLM-agnostic and is NOT connected to a model. With a
+    // real LLM, the caller's message goes to the model together with the
+    // `bridge_primary_user` tool, and the MODEL decides whether to call it,
+    // for example when the business says "can I speak to the customer?".
+    //
+    // To show that flow end to end without a model, we do what the model
+    // would do: match the caller's words against example bridge requests
+    // (src/agent/bridge-intent.ts; add new wording to BRIDGE_INTENT_PHRASES).
+    // On a confident match we invoke the SAME tool object the LLM would call,
+    // with the same arguments. Everything after that is real: the bridge
+    // logic dials the onboarded user into this conference.
+    //
+    // Once an LLM is connected, delete this block and the bridge-intent
+    // module, and register `bridgeTool` with the model instead.
+    // ========================================================================
+    const intent = matchBridgeIntent(message);
+    if (intent.matched && callContext) {
+      log.info(
+        { conferenceName: callContext.conferenceName, score: intent.score, matchedPhrase: intent.phrase },
+        'DEMO: bridge intent matched - invoking bridge_primary_user as an LLM would',
+      );
+
+      // An LLM would see the call history and not bridge twice; the demo needs an explicit guard.
+      // Read the cache, not `callContext`: the session holds a copy taken at call setup.
+      const latest = await callContextCache.get(callContext.conferenceName);
+      if (latest?.primaryUserBridgeRequestedAt) {
+        return "I've already asked them to join. They should be on the line shortly.";
+      }
+
+      const result = (await bridgeTool.implementation({ conferenceName: callContext.conferenceName })) as {
+        success: boolean;
+        error?: string;
+      };
+      log.info({ conferenceName: callContext.conferenceName, result }, 'DEMO: bridge_primary_user tool result');
+
+      if (result.success) {
+        await callContextCache.patch(callContext.conferenceName, {
+          primaryUserBridgeRequestedAt: new Date().toISOString(),
+        });
+        // If their leg then fails (busy, no answer, account limits), the bridge's
+        // status callback tells the business; see bridge-primary-user/.utils/bridge-outcome.ts.
+        return "Of course. I'm calling them now to bring them into this call. Please hold for a moment.";
+      }
+      // What the LLM would say back after reading the tool's error.
+      return result.error === 'bridge_requires_business_with_proxy'
+        ? "I'm sorry, I can't bring them into this call. I'm happy to help with anything else, or pass on a message."
+        : "I'm sorry, I wasn't able to reach them just now. Can I help with anything else, or take a message?";
+    }
+    // ===================== END DEMO: bridge tool stand-in =====================
 
     const paramSummary = Object.entries(callContext?.params ?? {})
       .map(([key, value]) => `${key} is ${value}`)

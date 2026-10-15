@@ -28,7 +28,15 @@ export type BridgeResult =
   | { ok: true; participantCallSid: string; dialed: string; callerId: string }
   | { ok: false; status: number; reason: string };
 
-export async function bridgePrimaryUser(twilioClient: Twilio, conferenceName: string): Promise<BridgeResult> {
+/**
+ * @param statusCallbackUrl Where the primary user's leg reports busy / no-answer /
+ *   failed, so the agent can tell the business (see ./bridge-outcome.ts).
+ */
+export async function bridgePrimaryUser(
+  twilioClient: Twilio,
+  conferenceName: string,
+  statusCallbackUrl?: string,
+): Promise<BridgeResult> {
   const context = await callContextCache.get(conferenceName);
   if (!context) return { ok: false, status: 404, reason: 'conference_not_found' };
   if (!context.conferenceSid) return { ok: false, status: 409, reason: 'conference_not_started' };
@@ -62,6 +70,11 @@ export async function bridgePrimaryUser(twilioClient: Twilio, conferenceName: st
       earlyMedia: true,
       // The primary user leaving shouldn't end the business call.
       endConferenceOnExit: false,
+      ...(statusCallbackUrl && {
+        statusCallback: `${statusCallbackUrl}?conferenceName=${encodeURIComponent(conferenceName)}`,
+        statusCallbackMethod: 'POST',
+        statusCallbackEvent: ['answered', 'completed'],
+      }),
     });
     leasedPool.touch(lease.leaseId, { lastBridgeAt: new Date().toISOString() });
     recordEvent({

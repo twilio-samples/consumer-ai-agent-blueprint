@@ -4,6 +4,7 @@
  *   conference-start                              -> record ConferenceSid
  *   participant-join  (customer)                  -> add the AI participant
  *   participant-leave (ai-agent, add failed)      -> retry, then apologise + hang up
+ *   participant-leave (primary-user, add failed)  -> agent tells the business the bridge failed
  *   conference-end                                -> evict call context
  */
 import type { FastifyInstance, FastifyRequest } from 'fastify';
@@ -14,6 +15,7 @@ import type { TwilioForm } from '../common/.utils/twiml.js';
 import type { RouteContext } from '../types.js';
 import { AGENT_LABEL, CUSTOMER_LABEL, type AgentParticipantManager } from './.utils/agent-participant.js';
 import { CONFERENCE_PATHS } from './.utils/paths.js';
+import { handleBridgeLegStatus, PRIMARY_USER_LABEL } from '../functions/bridge-primary-user/index.js';
 
 const CONFERENCE_EVENTS: Record<string, EventType> = {
   'conference-start': 'conference.started',
@@ -26,7 +28,7 @@ const log = createChildLogger('conference-status');
 
 export function registerStatusRoute(
   app: FastifyInstance,
-  _ctx: RouteContext,
+  { voiceChannel }: RouteContext,
   agentParticipant: AgentParticipantManager,
 ): void {
   app.post(
@@ -86,6 +88,16 @@ export function registerStatusRoute(
           // this the customer would sit alone in a silent conference.
           if (label === AGENT_LABEL && body.ReasonParticipantLeft === 'participant_add_failed') {
             void agentParticipant.handleAddFailure(conferenceName, conferenceSid, 'participant_add_failed');
+          }
+          // The bridged customer's leg was rejected before dialling (e.g. 10004
+          // concurrency limit). Its own statusCallback never fires in that case.
+          if (label === PRIMARY_USER_LABEL && body.ReasonParticipantLeft === 'participant_add_failed') {
+            void handleBridgeLegStatus(voiceChannel, {
+              conferenceName,
+              callSid: body.CallSid,
+              callStatus: 'failed',
+              source: 'conference',
+            });
           }
           break;
 

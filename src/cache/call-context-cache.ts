@@ -70,6 +70,10 @@ export interface CallContext {
   isLeaseCallback?: boolean;
   /** Audit link back to caller_id_selections. */
   selectionId?: string;
+  /** When the primary user was dialled into this call (stops the demo bridging twice). */
+  primaryUserBridgeRequestedAt?: string;
+  /** CallSid of the bridged leg whose failure was already announced (dedupes the two signals). */
+  bridgeFailureHandledFor?: string;
   createdAt: string;
 }
 

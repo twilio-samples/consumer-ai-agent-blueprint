@@ -27,6 +27,7 @@ export const EVENT_TYPES = {
   'agent.gave_up': 'AI unavailable - caller apologised to',
   'agent.connected': 'AI leg requested TwiML',
   'bridge.requested': 'Primary user bridged in',
+  'bridge.failed': 'Primary user could not be reached (busy, no answer, failed)',
   'verification.result': 'Caller ID verification result',
 } as const;
 

@@ -4,12 +4,12 @@
 
 | Hook | Import from | Default | Use it to |
 |---|---|---|---|
-| `tac.onMessageReady(fn)` | TAC | Echo stub | Plug in your LLM |
+| `tac.onMessageReady(fn)` | TAC | Echo stub + DEMO bridge-intent stand-in | Plug in your LLM; delete the DEMO block |
 | `setAuthorityPolicy(fn)` | `custom-routes/caller-id/selection/index.js` | Deny if not onboarded, else allow | Enforce onboarding standards per scenario |
 | `setOneWayStrategy(fn)` | `custom-routes/caller-id/selection/index.js` | Least recently used | Pick one-way numbers by reputation or area code |
 | `setAnsweringMachineHandler(fn)` | `custom-routes/conference/index.js` | Silent hangup | Leave a voicemail |
 | `setCallContextStore(store)` | `cache/call-context-cache.js` | In memory | Use Redis for multiple nodes |
-| `createBridgePrimaryUserTool(client)` | `custom-routes/functions/bridge-primary-user/index.js` | Not registered | Give the LLM the bridge tool |
+| `createBridgePrimaryUserTool(client, config)` | `custom-routes/functions/bridge-primary-user/index.js` | Invoked by the DEMO block on a phrase match | Give the LLM the bridge tool |
 
 ### Example: voicemail drop
 
