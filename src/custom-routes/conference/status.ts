@@ -3,6 +3,7 @@
  *
  *   conference-start                              -> record ConferenceSid
  *   participant-join  (customer)                  -> add the AI participant
+ *   participant-join  (primary-user)              -> DEMO: AI hands over and leaves (leave_call)
  *   participant-leave (ai-agent, add failed)      -> retry, then apologise + hang up
  *   participant-leave (primary-user, add failed)  -> agent tells the business the bridge failed
  *   conference-end                                -> evict call context
@@ -16,6 +17,7 @@ import type { RouteContext } from '../types.js';
 import { AGENT_LABEL, CUSTOMER_LABEL, type AgentParticipantManager } from './.utils/agent-participant.js';
 import { CONFERENCE_PATHS } from './.utils/paths.js';
 import { handleBridgeLegStatus, PRIMARY_USER_LABEL } from '../functions/bridge-primary-user/index.js';
+import { leaveCall } from '../functions/leave-call/index.js';
 
 const CONFERENCE_EVENTS: Record<string, EventType> = {
   'conference-start': 'conference.started',
@@ -26,9 +28,12 @@ const CONFERENCE_EVENTS: Record<string, EventType> = {
 
 const log = createChildLogger('conference-status');
 
+/** DEMO: what the AI says as it hands a bridged consumer over to the business. */
+const DEMO_HANDOVER_LINE = "Now connecting you with the original consumer, I'll leave you to it, goodbye.";
+
 export function registerStatusRoute(
   app: FastifyInstance,
-  { voiceChannel }: RouteContext,
+  { voiceChannel, twilioClient }: RouteContext,
   agentParticipant: AgentParticipantManager,
 ): void {
   app.post(
@@ -81,6 +86,23 @@ export function registerStatusRoute(
             // Ack Twilio immediately; the participant create runs in the background.
             void agentParticipant.add(conferenceName, conferenceSid);
           }
+          // ==================================================================
+          // DEMO ONLY: STAND-IN FOR AN LLM CALLING leave_call
+          // ------------------------------------------------------------------
+          // The consumer we bridged in has answered. With a real LLM, the model
+          // would see that and decide to hand over and call leave_call. With no
+          // model connected, we do it ourselves: the AI says the line below and
+          // drops off, and the business and consumer carry on without it.
+          // Delete this block once an LLM decides when to leave.
+          // ==================================================================
+          if (label === PRIMARY_USER_LABEL) {
+            void leaveCall(twilioClient, voiceChannel, conferenceName, DEMO_HANDOVER_LINE).then((result) =>
+              result.ok
+                ? log.info({ conferenceName }, 'DEMO: consumer joined; AI handed over and left the call')
+                : log.warn({ conferenceName, reason: result.reason }, 'DEMO: consumer joined but the AI could not leave'),
+            );
+          }
+          // ================== END DEMO: leave_call stand-in ==================
           break;
 
         case 'participant-leave':

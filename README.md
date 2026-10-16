@@ -14,6 +14,7 @@ The AI's "brain" is a placeholder: it replies with a fixed message saying it isn
 | **Caller-ID selection** | Picks the number the AI calls from (the user's own verified number, leased, shared or dedicated), and records every decision. |
 | **Caller-ID release** | Hands a customer's numbers back to the pools. |
 | **Bridge primary user** | Lets the AI pull the user into a live call with a business. |
+| **Agent tools** | Tools for an LLM: bridge the user in, end the call, or leave so the user and business keep talking. |
 | **Provisioning** | Grows and shrinks the leased and one-way number pools (`/provisioning/*`): buy numbers, or release unused ones from the Twilio account. |
 | **Dashboard** | A web UI at `/dashboard` for onboarding users, placing calls, managing number pools, releasing numbers and reading the audit trail without curl. |
 
@@ -71,6 +72,7 @@ npm install && cp .env.example .env     # then follow docs/quickstart.md
 **Services** (how each one works):
 - [Conference calls](docs/services/conference-calls.md): the call flow, the AI leg, retries, answering machines
 - [Outbound calls](docs/services/outbound-calls.md): placing calls, AMD, status callbacks
+- [Agent tools](docs/services/agent-tools.md): `bridge_primary_user`, `end_call`, `leave_call` for an LLM
 - [Onboarding](docs/onboarding/README.md): API · [checks](docs/onboarding/checks.md) · [data model](docs/onboarding/data-model.md)
 - [Caller ID](docs/caller-id/README.md): [selection](docs/caller-id/selection.md) · [on behalf of](docs/caller-id/on-behalf-of.md) · [release](docs/caller-id/release.md) · [scenarios](docs/caller-id/scenarios.md) · [routing](docs/caller-id/routing.md) · [bridge](docs/caller-id/bridge.md) · [data model](docs/caller-id/data-model.md)
 

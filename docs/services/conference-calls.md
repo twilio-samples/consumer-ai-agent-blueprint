@@ -44,6 +44,7 @@ All three are Twilio webhooks with signature validation; see [../concepts/securi
 
 - **TAC's own `/twiml` route** is moved to `/tac/twiml` (unused) so ours can own `/twiml`.
 - **Still served by TAC:** `/ws`, `/conversation-relay-callback`, `/twilio/call-events/*`.
+- **The AI leg's `<Connect action>` is ours**, `/conference/agent-relay-ended`, not TAC's `/conversation-relay-callback`. TAC's replies with plain-text `OK`, which Twilio would speak when the session ends; ours forwards to TAC and replies with silent `<Hangup/>`.
 
 ## Conference settings (customer leg)
 
@@ -60,7 +61,7 @@ All three are Twilio webhooks with signature validation; see [../concepts/securi
   - `from`: `TWILIO_PHONE_NUMBER`
   - `to`: `app:<TWILIO_TWIML_APP_SID>?conferenceName=…`
   - `label`: `ai-agent`
-  - `earlyMedia: true`, `endConferenceOnExit: false`
+  - `earlyMedia: true`, `endConferenceOnExit: true`: the AI hanging up ends the call (the `leave_call` tool switches this off first; see [agent-tools.md](agent-tools.md))
 - **On failure:** when the participant create call throws, or a `participant-leave` with `participant_add_failed` arrives:
   - **Retry once** (`MAX_AGENT_ATTEMPTS = 2` in total).
   - **Then give up:** redirect the customer's leg to "Sorry, we're unable to connect you right now…" and hang up.

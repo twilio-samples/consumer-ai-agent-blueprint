@@ -60,8 +60,9 @@ export function createAgentParticipantManager({ config, twilioClient }: AgentPar
         label: AGENT_LABEL,
         beep: 'false',
         earlyMedia: true,
-        // AI leaving shouldn't drop the customer (allows a later handoff).
-        endConferenceOnExit: false,
+        // The AI hanging up ends the call. The leave_call tool switches this off
+        // first when it hands the business over to a bridged consumer.
+        endConferenceOnExit: true,
       });
 
       await callContextCache.patch(conferenceName, { agentCallSid: participant.callSid });

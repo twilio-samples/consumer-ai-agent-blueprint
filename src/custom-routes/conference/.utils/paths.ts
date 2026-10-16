@@ -11,4 +11,6 @@ export const CONFERENCE_PATHS = {
   agentTwiml: '/conference/agent-twiml',
   /** Conference statusCallback. */
   status: '/conference/status',
+  /** AI leg's <Connect action>: Twilio calls it when the ConversationRelay session ends. */
+  agentRelayEnded: '/conference/agent-relay-ended',
 } as const;

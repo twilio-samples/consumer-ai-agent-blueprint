@@ -44,7 +44,8 @@ tac.onMessageReady(async ({ message, session }) => {
 | `leaseId`, `leasePurpose`, `isLeaseCallback` | number routing | Scenario 2 context |
 | `selectionId` | number routing | Audit link for outbound calls |
 | `conferenceSid` | `conference-start` | CF… |
-| `agentCallSid` | AI participant create | The AI leg's CallSid |
+| `agentCallSid` | AI participant create | The AI's **conference participant** CallSid. Use for `participants(sid).update(...)` |
+| `agentRelayCallSid` | `/conference/agent-twiml` | The AI's **TwiML App leg**, which runs ConversationRelay. Use to find its session (`getConversationSessionByCallSid`) |
 | `agentAttempts` | AI participant create | Retry counter |
 | `createdAt` | `/twiml` | |
 

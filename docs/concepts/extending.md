@@ -9,7 +9,7 @@
 | `setOneWayStrategy(fn)` | `custom-routes/caller-id/selection/index.js` | Least recently used | Pick one-way numbers by reputation or area code |
 | `setAnsweringMachineHandler(fn)` | `custom-routes/conference/index.js` | Silent hangup | Leave a voicemail |
 | `setCallContextStore(store)` | `cache/call-context-cache.js` | In memory | Use Redis for multiple nodes |
-| `createBridgePrimaryUserTool(client, config)` | `custom-routes/functions/bridge-primary-user/index.js` | Invoked by the DEMO block on a phrase match | Give the LLM the bridge tool |
+| `createAgentTools({ twilioClient, voiceChannel, config })` | `agent/tools.js` | `bridge_primary_user` and `leave_call` invoked by DEMO blocks | Give the LLM every tool: bridge, `end_call`, `leave_call`. See [../services/agent-tools.md](../services/agent-tools.md) |
 
 ### Example: voicemail drop
 

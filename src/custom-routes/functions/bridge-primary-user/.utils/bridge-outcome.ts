@@ -75,7 +75,7 @@ export async function handleBridgeLegStatus(voiceChannel: VoiceChannel, status: 
   });
 
   // Call already over: nobody to tell.
-  if (!context?.agentCallSid) {
+  if (!context?.agentRelayCallSid) {
     log.info({ conferenceName, callStatus }, 'Bridge failed after the call ended; nothing to announce');
     return;
   }
@@ -83,9 +83,9 @@ export async function handleBridgeLegStatus(voiceChannel: VoiceChannel, status: 
   // Let the agent offer to try again later in the same call.
   await callContextCache.patch(conferenceName, { primaryUserBridgeRequestedAt: undefined });
 
-  const session = voiceChannel.getConversationSessionByCallSid(context.agentCallSid);
+  const session = voiceChannel.getConversationSessionByCallSid(context.agentRelayCallSid);
   if (!session) {
-    log.warn({ conferenceName, agentCallSid: context.agentCallSid }, 'No live AI session to announce bridge failure');
+    log.warn({ conferenceName, agentRelayCallSid: context.agentRelayCallSid }, 'No live AI session to announce bridge failure');
     return;
   }
 

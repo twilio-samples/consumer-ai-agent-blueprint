@@ -40,6 +40,8 @@ Tuning:
 
 When you connect an LLM, delete the block and `src/agent/`, and register the tool with the model.
 
+**After a successful bridge** the AI hands over and drops off: when the consumer answers, the DEMO trigger runs `leave_call` and the AI says "Now connecting you with the original consumer, I'll leave you to it, goodbye." See [agent-tools.md](../services/agent-tools.md#demo-triggers).
+
 **To try it:** place a call in any scenario, answer as the business, and say "can you bridge in the customer". The onboarded user's phone rings from the caller ID for that scenario (see below). This needs an approved Business Profile (see the note at the top); without one you'll hear a busy tone and the agent's apology.
 
 ## What it does
@@ -53,7 +55,7 @@ When you connect an LLM, delete the block and `src/agent/`, and register the too
    - `from`: that caller ID
    - `to`: the customer
    - `label`: `primary-user`
-   - `beep: onEnter`, `endConferenceOnExit: false`
+   - `beep: onEnter`, `endConferenceOnExit: true`: the consumer hanging up ends the call
    - `statusCallback`: `/functions/bridge-primary-user/status?conferenceName=…`
 4. Scenario 2 only: mark the lease touched (`context.lastBridgeAt`).
 

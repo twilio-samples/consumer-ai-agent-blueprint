@@ -105,8 +105,8 @@ export async function bridgePrimaryUser(
       label: PRIMARY_USER_LABEL,
       beep: 'onEnter',
       earlyMedia: true,
-      // The primary user leaving shouldn't end the business call.
-      endConferenceOnExit: false,
+      // The consumer hanging up ends the call (once the AI has left, it's just them and the business).
+      endConferenceOnExit: true,
       ...(statusCallbackUrl && {
         statusCallback: `${statusCallbackUrl}?conferenceName=${encodeURIComponent(conferenceName)}`,
         statusCallbackMethod: 'POST',

@@ -50,8 +50,16 @@ export interface CallContext {
   twilioPhoneNumber?: string;
   /** Conference SID (CF...), known once the conference starts. */
   conferenceSid?: string;
-  /** CallSid of the AI (ConversationRelay) participant leg, once created. */
+  /**
+   * The AI joins as TWO call legs, with different CallSids:
+   *   agentCallSid      - the conference participant (participants.create). Use it
+   *                       for conference operations: participants(sid).update(...)
+   *   agentRelayCallSid - the TwiML App leg that runs <ConversationRelay>. The
+   *                       ConversationRelay session is keyed by this one:
+   *                       voiceChannel.getConversationSessionByCallSid(sid)
+   */
   agentCallSid?: string;
+  agentRelayCallSid?: string;
   /** Number of times we've tried to add the AI participant (for retry on failure). */
   agentAttempts?: number;
   /**

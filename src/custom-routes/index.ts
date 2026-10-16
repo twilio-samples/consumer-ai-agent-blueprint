@@ -9,6 +9,8 @@
  *   caller-id/selection-greetings/  change a selection's stored welcome greetings
  *   caller-id/verification-status/  Twilio callback for on-behalf-of caller ID verification
  *   functions/bridge-primary-user/  add the end user to a live call (+ TAC tool)
+ *   functions/end-call/             AI hangs up, ending the call (+ TAC tool)
+ *   functions/leave-call/           AI drops off, the call carries on (+ TAC tool)
  *   provisioning/                   grow / shrink the leased and one-way number pools
  *   dashboard/                      operator UI at /dashboard + read-only reporting APIs
  *   common/.utils/                  shared helpers (signature + API key auth, TwiML)
@@ -21,6 +23,8 @@
 import { conferenceRoutes } from './conference/index.js';
 import { dashboardRoutes } from './dashboard/index.js';
 import { bridgePrimaryUserRoutes } from './functions/bridge-primary-user/index.js';
+import { endCallRoutes } from './functions/end-call/index.js';
+import { leaveCallRoutes } from './functions/leave-call/index.js';
 import { callerIdReleaseRoutes } from './caller-id/release/index.js';
 import { callerIdSelectionRoutes } from './caller-id/selection/index.js';
 import { callerIdSelectionGreetingsRoutes } from './caller-id/selection-greetings/index.js';
@@ -39,6 +43,8 @@ export const customRoutes: CustomRouteModule[] = [
   callerIdReleaseRoutes,
   callerIdVerificationStatusRoutes,
   bridgePrimaryUserRoutes,
+  endCallRoutes,
+  leaveCallRoutes,
   provisioningRoutes,
   dashboardRoutes,
 ];

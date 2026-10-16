@@ -28,6 +28,8 @@ export const EVENT_TYPES = {
   'agent.connected': 'AI leg requested TwiML',
   'bridge.requested': 'Primary user bridged in',
   'bridge.failed': 'Primary user could not be reached (busy, no answer, failed)',
+  'agent.ended_call': 'AI ended the call (end_call tool)',
+  'agent.left_call': 'AI left; business and consumer stay connected (leave_call tool)',
   'verification.result': 'Caller ID verification result',
 } as const;
 

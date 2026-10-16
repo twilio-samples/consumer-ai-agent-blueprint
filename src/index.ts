@@ -24,7 +24,7 @@ import { customRoutes } from './custom-routes/index.js';
 import { createApiKeyValidator } from './custom-routes/common/.utils/api-key-auth.js';
 import { createTwilioSignatureValidator } from './custom-routes/common/.utils/twilio-signature.js';
 import { getCallContext } from './custom-routes/conference/index.js';
-import { createBridgePrimaryUserTool } from './custom-routes/functions/bridge-primary-user/index.js';
+import { createAgentTools } from './agent/tools.js';
 import { matchBridgeIntent } from './agent/bridge-intent.js';
 import { callContextCache } from './cache/call-context-cache.js';
 import { removeExpired as removeExpiredCallerIds } from './custom-routes/caller-id/.utils/verified-caller-id.js';
@@ -101,9 +101,11 @@ async function main(): Promise<void> {
   // says so (apart from the DEMO bridge block below). Replace it with your LLM call;
   // `callContext.params` holds every /twiml query param (their keys are logged below).
   //
-  // The bridge tool is created once and shared by every call. With a real LLM
-  // you'd pass it in the request's tool list (bridgeTool.toOpenAIFormat(), etc.).
-  const bridgeTool = createBridgePrimaryUserTool(twilioClient, config);
+  // The agent's tools (bridge_primary_user, end_call, leave_call), created once and
+  // shared by every call. With a real LLM, pass them in the request's tool list:
+  // Object.values(tools).map((t) => t.toOpenAIFormat()). See src/agent/tools.ts.
+  const tools = createAgentTools({ twilioClient, voiceChannel, config });
+  const bridgeTool = tools.bridge_primary_user;
 
   tac.onMessageReady(async ({ conversationId, message, session }) => {
     const callContext = await getCallContext(session);
@@ -135,7 +137,7 @@ async function main(): Promise<void> {
     // logic dials the onboarded user into this conference.
     //
     // Once an LLM is connected, delete this block and the bridge-intent
-    // module, and register `bridgeTool` with the model instead.
+    // module, and register `tools` with the model instead.
     // ========================================================================
     const intent = matchBridgeIntent(message);
     if (intent.matched && callContext) {
