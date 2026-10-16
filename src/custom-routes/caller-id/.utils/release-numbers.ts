@@ -13,6 +13,11 @@
  *
  * Every released number is written to the audit trail (`caller_id_selections`,
  * outcome `released`), one row per number.
+ *
+ * `releaseAndRevoke()` also revokes the customer's still-usable selections in
+ * the same scope (see revokeSelections), so a released number can't be called
+ * from on an old selection. Use it from routes; `releaseNumbersForCustomer`
+ * only releases.
  */
 import type { Twilio } from 'twilio';
 import { leasedPool, selections, verifiedCallerIds } from '../../../db/caller-id-inventory.js';
@@ -42,6 +47,33 @@ export interface ReleasedItem {
   businessNumber?: string;
   /** on-behalf-of and unique: what happened on the Twilio account. */
   accountRemoval?: string;
+}
+
+/**
+ * Revoke selections matching a release, so they can't place calls any more.
+ *   no filter (release all / delete user) -> every usable selection, including
+ *     one-way ones (one-way numbers aren't held, but the selection still is)
+ *   type                                  -> that scenario's selections
+ *   leaseId                               -> selections on that lease
+ *   businessNumber                        -> proxy selections on the released leases
+ */
+export function revokeSelections(externalCustomerId: string, filter: ReleaseFilter, released: ReleasedItem[]) {
+  const reason = filter.reason ?? 'released_by_request';
+  if (filter.businessNumber && !filter.leaseId) {
+    // Only the leases actually released for that business.
+    return released
+      .filter((r) => r.type === 'business-with-proxy' && r.leaseId)
+      .flatMap((r) => selections.revokeForCustomer(externalCustomerId, reason, { type: 'business-with-proxy', leaseId: r.leaseId }));
+  }
+  const type = filter.type ?? (filter.leaseId ? 'business-with-proxy' : undefined);
+  return selections.revokeForCustomer(externalCustomerId, reason, { type, leaseId: filter.leaseId });
+}
+
+/** Release numbers, then revoke the matching selections. What the routes call. */
+export async function releaseAndRevoke(twilioClient: Twilio, externalCustomerId: string, filter: ReleaseFilter = {}) {
+  const released = await releaseNumbersForCustomer(twilioClient, externalCustomerId, filter);
+  const revokedSelections = revokeSelections(externalCustomerId, filter, released);
+  return { released, revokedSelections };
 }
 
 export async function releaseNumbersForCustomer(

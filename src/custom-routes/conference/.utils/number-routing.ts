@@ -109,8 +109,8 @@ export function resolveOutboundRoute(selectionId: string | undefined, from: stri
   if (!selectionId) return { kind: 'agent' };
 
   const selection = selections.get(selectionId);
-  if (!selection || selection.outcome !== 'granted') {
-    log.warn({ selectionId }, 'Outbound call carries unknown or non-granted selectionId; ignoring');
+  if (!selection || selection.outcome !== 'granted' || selection.revokedAt) {
+    log.warn({ selectionId }, 'Outbound call carries unknown, non-granted or revoked selectionId; ignoring');
     return { kind: 'agent' };
   }
   // Defence in depth: the selection must have been for the number actually used.

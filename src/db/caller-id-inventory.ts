@@ -448,6 +448,9 @@ export interface SelectionRecord {
   /** null = not set (TAC default greeting); '' = deliberately silent. */
   outboundGreeting?: string | null;
   inboundGreeting?: string | null;
+  /** Set when the selection was revoked (numbers released / customer deleted). */
+  revokedAt?: string | null;
+  revokedReason?: string | null;
 }
 
 export const selections = {
@@ -512,7 +515,38 @@ export const selections = {
       createdAt: row.created_at!,
       outboundGreeting: row.outbound_greeting ?? null,
       inboundGreeting: row.inbound_greeting ?? null,
+      revokedAt: row.revoked_at ?? null,
+      revokedReason: row.revoked_reason ?? null,
     };
+  },
+
+  /**
+   * Revoke a customer's still-usable selections, so nothing can place calls on
+   * them any more. `type` limits it to one scenario. Returns the revoked rows.
+   */
+  revokeForCustomer(
+    externalCustomerId: string,
+    reason: string,
+    filter: { type?: string; leaseId?: string } = {},
+  ): { selectionId: string; type: string; callerId: string | null }[] {
+    const conditions = [`external_customer_id = ?`, `outcome = 'granted'`, `revoked_at IS NULL`];
+    const args: string[] = [externalCustomerId];
+    if (filter.type) {
+      conditions.push('type = ?');
+      args.push(filter.type);
+    }
+    if (filter.leaseId) {
+      conditions.push('lease_id = ?');
+      args.push(filter.leaseId);
+    }
+    const db = getDb();
+    const rows = db
+      .prepare(`SELECT selection_id, type, caller_id FROM caller_id_selections WHERE ${conditions.join(' AND ')}`)
+      .all(...args) as { selection_id: string; type: string; caller_id: string | null }[];
+    const revoke = db.prepare('UPDATE caller_id_selections SET revoked_at = ?, revoked_reason = ? WHERE selection_id = ?');
+    const now = nowIso();
+    for (const r of rows) revoke.run(now, reason, r.selection_id);
+    return rows.map((r) => ({ selectionId: r.selection_id, type: r.type, callerId: r.caller_id }));
   },
 };
 

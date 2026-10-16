@@ -32,6 +32,7 @@ Two stores, both single-process and **demo only**.
 | 5 | `create_verified_caller_ids` | `verified_caller_ids` (scenario 1); audit outcome `pending_verification` |
 | 6 | `create_events` | `events`: append-only call lifecycle log |
 | 7 | `welcome_greetings` | Greeting columns on `caller_id_selections`, `leases` and `dedicated_numbers` |
+| 8 | `selection_revocation` | `revoked_at`, `revoked_reason` on `caller_id_selections` |
 
 - **Never edit a shipped migration.** Add a new version instead.
 - **Each migration runs in its own transaction** and rolls back on error.

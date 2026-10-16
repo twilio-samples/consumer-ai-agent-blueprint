@@ -11,7 +11,7 @@ export const html = htm.bind(React.createElement);
 /** Coloured pill for a status value. */
 const BADGE_TONES = {
   approved: 'good', completed: 'good', granted: 'good', placed: 'good', verified: 'good', active: 'good',
-  pending: 'warn', pending_verification: 'warn', unavailable: 'muted', skipped: 'muted', released: 'muted',
+  pending: 'warn', pending_verification: 'warn', revoked: 'warn', unavailable: 'muted', skipped: 'muted', released: 'muted',
   denied: 'bad', rejected: 'bad', error: 'bad', failed: 'bad', expired: 'bad',
 };
 export function Badge({ value }) {

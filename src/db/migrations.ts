@@ -249,6 +249,17 @@ const MIGRATIONS: { version: number; name: string; sql: string }[] = [
       ALTER TABLE dedicated_numbers ADD COLUMN inbound_greeting TEXT;
     `,
   },
+  {
+    version: 8,
+    name: 'selection_revocation',
+    // A granted selection stops being usable when its customer's numbers are
+    // released or the customer is deleted. The row keeps outcome 'granted' (it
+    // WAS granted); revoked_at + revoked_reason record when and why it ended.
+    sql: `
+      ALTER TABLE caller_id_selections ADD COLUMN revoked_at TEXT;
+      ALTER TABLE caller_id_selections ADD COLUMN revoked_reason TEXT;
+    `,
+  },
 ];
 
 export function runMigrations(db: DatabaseSync): void {

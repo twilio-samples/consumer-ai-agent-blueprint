@@ -58,6 +58,7 @@
 | `authority` | JSON: the validate-authority result (allowed, reasons, signals) |
 | `reason` | Why it was denied or errored, or the release reason |
 | `created_at` | |
+| `revoked_at`, `revoked_reason` | Set when a release or user deletion revoked it (migration 8). A revoked selection can't place calls; `outcome` stays `granted` |
 | `outbound_greeting`, `inbound_greeting` | Greetings for calls on this selection (migration 7). NULL = TAC default, `''` = silent. See [selection.md](selection.md#welcome-greetings) |
 
 ## `outbound_call_attempts` (migration 4)

@@ -49,7 +49,7 @@ All API-key protected (`Authorization: Bearer <FUNCTIONS_API_KEY>`). `:pool` is 
 
 - Each number is checked again right before release. Numbers **in use are skipped**, never released:
   - **leased:** it has an active lease (callbacks from that business route by it)
-  - **one-way:** it's on a call, or a granted selection that can still place calls points at it
+  - **one-way:** it's on a call, or a granted selection that can still place calls points at it (not revoked, not expired, and its customer still exists)
 - A free number is released from the Twilio account first, then marked `retired`. If Twilio refuses, it stays in the pool.
 - `200 { results: [ { phoneNumber, outcome } ] }`, where `outcome` is `released`, `already_absent` (gone from Twilio already; retired anyway), `in_use` (with `inUse` reasons), `not_in_pool` or `failed`.
 - **Can't be undone:** a released number may not be available to buy back.

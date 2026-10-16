@@ -47,6 +47,7 @@ function registerRoute(app: FastifyInstance): void {
       if (selection.outcome !== 'granted') {
         return reply.code(409).send({ status: 'failed', error: `selection_not_granted:${selection.outcome}` });
       }
+      if (selection.revokedAt) return reply.code(409).send({ status: 'failed', error: 'selection_revoked' });
       if (inboundGreeting !== undefined && selection.type !== 'business-with-proxy' && selection.type !== 'unique') {
         return reply.code(400).send({ status: 'failed', error: 'inboundGreeting only applies to business-with-proxy and unique' });
       }

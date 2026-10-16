@@ -9,7 +9,8 @@
  *   { "externalCustomerId": "cust_123", "type": "on-behalf-of" }          only their verified caller ID
  *
  * The release logic (and what it means per scenario) lives in
- * `../.utils/release-numbers.ts`, shared with user deletion. Releasing nothing
+ * `../.utils/release-numbers.ts`, shared with user deletion. Still-usable
+ * selections in the same scope are revoked too (`revokedSelections`). Releasing nothing
  * is not an error: the response just has an empty `released` list.
  */
 import type { FastifyInstance, FastifyRequest } from 'fastify';
@@ -17,7 +18,7 @@ import { z } from 'zod';
 import { createChildLogger } from '../../../logger/index.js';
 import type { CustomRouteModule, RouteContext } from '../../types.js';
 import { CALLER_ID_PATHS } from '../.utils/paths.js';
-import { RELEASABLE_TYPES, releaseNumbersForCustomer } from '../.utils/release-numbers.js';
+import { RELEASABLE_TYPES, releaseAndRevoke } from '../.utils/release-numbers.js';
 
 const log = createChildLogger('caller-id-release');
 
@@ -56,12 +57,17 @@ function registerRoute(app: FastifyInstance, { twilioClient }: RouteContext): vo
       log.info({ externalCustomerId, ...filter }, 'Caller ID release requested');
 
       try {
-        const released = await releaseNumbersForCustomer(twilioClient, externalCustomerId, filter);
+        const { released, revokedSelections } = await releaseAndRevoke(twilioClient, externalCustomerId, filter);
         log.info(
-          { externalCustomerId, count: released.length, numbers: released.map((r) => r.phoneNumber) },
-          released.length ? 'Caller IDs released' : 'Nothing to release',
+          {
+            externalCustomerId,
+            count: released.length,
+            numbers: released.map((r) => r.phoneNumber),
+            revokedSelections: revokedSelections.length,
+          },
+          released.length || revokedSelections.length ? 'Caller IDs released' : 'Nothing to release',
         );
-        return reply.code(200).send({ status: 'released', externalCustomerId, released });
+        return reply.code(200).send({ status: 'released', externalCustomerId, released, revokedSelections });
       } catch (err) {
         log.error({ err, externalCustomerId }, 'Caller ID release failed');
         return reply.code(500).send({ status: 'failed', error: 'release_failed' });

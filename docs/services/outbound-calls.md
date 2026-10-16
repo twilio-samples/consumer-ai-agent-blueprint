@@ -37,6 +37,8 @@ curl -X POST https://<domain>/functions/place-outbound-call -H "Authorization: B
 |---|---|---|
 | Selection exists | `selection_not_found` | 404 |
 | Its outcome is `granted` (not `denied`, `error` or `released`) | `selection_not_granted:<outcome>` | 409 |
+| It hasn't been revoked (by a release or the customer being deleted) | `selection_revoked:<reason>` | 409 |
+| The customer still has an onboarding record | `customer_not_onboarded` | 409 |
 | `to` matches its `destination` | `destination_mismatch` | 409 |
 | Created within `CALLER_ID_SELECTION_MAX_AGE_SECONDS` (default 24h) | `selection_expired` | 409 |
 | Its lease (scenario 2) is still active | `lease_not_active` | 409 |

@@ -27,6 +27,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { callAttempts, leasedPool, selections, verifiedCallerIds } from '../../../db/caller-id-inventory.js';
 import { recordEvent } from '../../../db/events.js';
+import { onboardingUsers } from '../../../db/onboarding-users.js';
 import { createChildLogger } from '../../../logger/index.js';
 import { publicUrl, type TwilioForm } from '../../common/.utils/twiml.js';
 import { extractCallParams } from '../../conference/.utils/call-params.js';
@@ -75,6 +76,14 @@ function checkSelection(
   // `released` rows live in the same table; only grants can place calls.
   if (selection.outcome !== 'granted' || !selection.callerId) {
     return { ok: false, status: 409, reason: `selection_not_granted:${selection.outcome}`, ...base };
+  }
+  // Revoked when the customer's numbers were released or the customer was deleted.
+  if (selection.revokedAt) {
+    return { ok: false, status: 409, reason: `selection_revoked:${selection.revokedReason ?? 'released'}`, ...base };
+  }
+  // Belt and braces: never call for a customer who no longer exists.
+  if (!onboardingUsers.get(selection.externalCustomerId)) {
+    return { ok: false, status: 409, reason: 'customer_not_onboarded', ...base };
   }
   if (selection.destination !== to) {
     return { ok: false, status: 409, reason: 'destination_mismatch', ...base };

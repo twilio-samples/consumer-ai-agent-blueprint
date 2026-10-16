@@ -101,7 +101,7 @@ export function activeSelectionsFor(externalCustomerId: string, maxAgeSeconds: n
               s.outbound_greeting, s.inbound_greeting,
               (SELECT COUNT(*) FROM outbound_call_attempts a WHERE a.selection_id = s.selection_id AND a.outcome = 'placed') AS calls_placed
        FROM caller_id_selections s
-       WHERE s.external_customer_id = ? AND s.outcome = 'granted' AND s.created_at >= ?
+       WHERE s.external_customer_id = ? AND s.outcome = 'granted' AND s.revoked_at IS NULL AND s.created_at >= ?
        ORDER BY s.created_at DESC`,
     )
     .all(externalCustomerId, since) as { created_at: string }[];
@@ -116,7 +116,8 @@ export function activeSelectionsFor(externalCustomerId: string, maxAgeSeconds: n
 export function recentSelections(limit: number) {
   return db()
     .prepare(
-      `SELECT selection_id, external_customer_id, type, destination, outcome, caller_id, lease_id, reason, authority, created_at
+      `SELECT selection_id, external_customer_id, type, destination, outcome, caller_id, lease_id, reason, authority, created_at,
+              revoked_at, revoked_reason
        FROM caller_id_selections ORDER BY created_at DESC LIMIT ?`,
     )
     .all(limit)

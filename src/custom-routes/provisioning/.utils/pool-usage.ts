@@ -2,8 +2,8 @@
  * Which pool numbers are in use, and why. A number in use can't be deactivated.
  *
  *   leased  - it has an active lease (callbacks from that business route by it)
- *   one-way - it's on a call in progress, or a granted selection that can still
- *             place calls points at it (the AI would dial from a number that's gone)
+ *   one-way - it's on a call in progress, or a granted, unrevoked selection that
+ *             can still place calls points at it (the AI would dial from a number that's gone)
  */
 import { getDb } from '../../../db/index.js';
 import type { PoolName } from '../../../db/caller-id-inventory.js';
@@ -70,7 +70,10 @@ export function listPool(pool: PoolName, selectionMaxAgeSeconds: number): PoolNu
       `SELECT n.phone_number, n.area_code, n.created_at, n.use_count, n.last_used_at,
               (SELECT COUNT(*) FROM caller_id_selections s
                 WHERE s.caller_id = n.phone_number AND s.type = 'business-one-way'
-                  AND s.outcome = 'granted' AND s.created_at >= ?) AS live_selections
+                  AND s.outcome = 'granted' AND s.revoked_at IS NULL AND s.created_at >= ?
+                  -- place-outbound-call refuses selections for deleted customers too
+                  AND EXISTS (SELECT 1 FROM onboarding_users u WHERE u.external_customer_id = s.external_customer_id)
+              ) AS live_selections
        FROM one_way_pool_numbers n WHERE n.status = 'active' ORDER BY n.phone_number`,
     )
     .all(since) as {
