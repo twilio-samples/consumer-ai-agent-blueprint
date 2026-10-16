@@ -78,6 +78,8 @@ All three are Twilio webhooks with signature validation; see [../concepts/securi
   - `conferenceName`: dropped if supplied.
   - `selectionId`: passed through, but validated before use; see [../caller-id/routing.md](../caller-id/routing.md).
 - **Everything else** passes through untouched to `callContext.params`.
+- **Blank values** are skipped, **except `welcomeGreeting`**: `welcomeGreeting=` (empty) overrides TAC's default greeting with silence, so the AI waits for the other side to speak.
+- **Stored greetings:** if a call has no `welcomeGreeting` param, `/twiml` uses the one stored for it: the selection's outbound greeting, or the lease's or dedicated number's inbound greeting. See [../caller-id/selection.md](../caller-id/selection.md#welcome-greetings).
 - **Code:** `conference/.utils/call-params.ts`
 
 ## Answering machines (outbound only)

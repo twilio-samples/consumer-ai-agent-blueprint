@@ -49,6 +49,8 @@ export interface Lease {
   expiresAt: string;
   endedAt: string | null;
   lastCallAt: string | null;
+  /** Greeting for callbacks on this lease. null = TAC default, '' = silent. */
+  inboundGreeting: string | null;
 }
 
 interface LeaseRow {
@@ -63,6 +65,7 @@ interface LeaseRow {
   expires_at: string;
   ended_at: string | null;
   last_call_at: string | null;
+  inbound_greeting?: string | null;
 }
 
 function leaseFromRow(row: LeaseRow): Lease {
@@ -78,6 +81,7 @@ function leaseFromRow(row: LeaseRow): Lease {
     expiresAt: row.expires_at,
     endedAt: row.ended_at,
     lastCallAt: row.last_call_at,
+    inboundGreeting: row.inbound_greeting ?? null,
   };
 }
 
@@ -209,6 +213,11 @@ export const leasedPool = {
     getDb()
       .prepare('UPDATE leases SET last_call_at = ?, context = ? WHERE lease_id = ?')
       .run(nowIso(), JSON.stringify({ ...lease.context, ...contextPatch }), leaseId);
+  },
+
+  /** Set the greeting for callbacks on this lease (latest selection wins). */
+  setInboundGreeting(leaseId: string, greeting: string | null): void {
+    getDb().prepare('UPDATE leases SET inbound_greeting = ? WHERE lease_id = ?').run(greeting, leaseId);
   },
 
   release(leaseId: string): boolean {
@@ -399,10 +408,22 @@ export const dedicatedNumbers = {
 
   /** Inbound routing: which customer (if any) owns this dedicated number. */
   findOwner(phoneNumber: string): string | undefined {
+    return this.findOwnerWithGreeting(phoneNumber)?.externalCustomerId;
+  },
+
+  /** Owner plus the greeting for calls to this number. null = TAC default, '' = silent. */
+  findOwnerWithGreeting(phoneNumber: string): { externalCustomerId: string; inboundGreeting: string | null } | undefined {
     const row = getDb()
-      .prepare(`SELECT external_customer_id FROM dedicated_numbers WHERE phone_number = ? AND status = 'assigned'`)
-      .get(phoneNumber) as { external_customer_id: string } | undefined;
-    return row?.external_customer_id;
+      .prepare(`SELECT external_customer_id, inbound_greeting FROM dedicated_numbers WHERE phone_number = ? AND status = 'assigned'`)
+      .get(phoneNumber) as { external_customer_id: string; inbound_greeting: string | null } | undefined;
+    return row && { externalCustomerId: row.external_customer_id, inboundGreeting: row.inbound_greeting };
+  },
+
+  /** Set the greeting for calls to a customer's dedicated number (latest selection wins). */
+  setInboundGreeting(externalCustomerId: string, greeting: string | null): void {
+    getDb()
+      .prepare(`UPDATE dedicated_numbers SET inbound_greeting = ?, updated_at = ? WHERE external_customer_id = ? AND status = 'assigned'`)
+      .run(greeting, nowIso(), externalCustomerId);
   },
 
   isDedicatedNumber(phoneNumber: string): boolean {
@@ -424,6 +445,9 @@ export interface SelectionRecord {
   authority: Record<string, unknown>;
   reason: string | null;
   createdAt: string;
+  /** null = not set (TAC default greeting); '' = deliberately silent. */
+  outboundGreeting?: string | null;
+  inboundGreeting?: string | null;
 }
 
 export const selections = {
@@ -436,8 +460,9 @@ export const selections = {
     getDb()
       .prepare(
         `INSERT INTO caller_id_selections
-           (selection_id, external_customer_id, type, target, destination, outcome, caller_id, lease_id, authority, reason, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           (selection_id, external_customer_id, type, target, destination, outcome, caller_id, lease_id, authority, reason, created_at,
+            outbound_greeting, inbound_greeting)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         record.selectionId,
@@ -451,8 +476,21 @@ export const selections = {
         JSON.stringify(record.authority),
         record.reason,
         record.createdAt,
+        record.outboundGreeting ?? null,
+        record.inboundGreeting ?? null,
       );
     return record;
+  },
+
+  /** Update the stored greetings (undefined = leave as is). */
+  setGreetings(selectionId: string, greetings: { outboundGreeting?: string | null; inboundGreeting?: string | null }): void {
+    const db = getDb();
+    if (greetings.outboundGreeting !== undefined) {
+      db.prepare('UPDATE caller_id_selections SET outbound_greeting = ? WHERE selection_id = ?').run(greetings.outboundGreeting, selectionId);
+    }
+    if (greetings.inboundGreeting !== undefined) {
+      db.prepare('UPDATE caller_id_selections SET inbound_greeting = ? WHERE selection_id = ?').run(greetings.inboundGreeting, selectionId);
+    }
   },
 
   get(selectionId: string): SelectionRecord | undefined {
@@ -472,6 +510,8 @@ export const selections = {
       authority: JSON.parse(row.authority ?? '{}') as Record<string, unknown>,
       reason: row.reason ?? null,
       createdAt: row.created_at!,
+      outboundGreeting: row.outbound_greeting ?? null,
+      inboundGreeting: row.inbound_greeting ?? null,
     };
   },
 };

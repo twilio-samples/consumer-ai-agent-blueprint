@@ -1,6 +1,8 @@
 /**
  * Call again on an existing caller-ID selection: same caller ID, same business,
- * no new selection. Only POST /functions/place-outbound-call.
+ * no new selection. The greetings stored on the selection are loaded for editing;
+ * edits are saved back (PATCH .../greetings, which also updates the callback
+ * greeting on the lease / dedicated number), then POST /functions/place-outbound-call.
  *
  * The server still checks the selection (not expired, lease still active,
  * on-behalf-of still verified), so a stale one returns a clear error here.
@@ -13,7 +15,10 @@ import { Badge, Button, Notice, html } from '../lib/ui.js';
 import { CallParamsFields, useCallParams } from './CallParamsFields.js';
 
 export function CallAgainModal({ user, selection, onClose, onDone }) {
-  const callParams = useCallParams(user);
+  const callParams = useCallParams({
+    outboundGreeting: selection.outbound_greeting,
+    inboundGreeting: selection.inbound_greeting,
+  });
   const [busy, setBusy] = useState(false);
   const [call, setCall] = useState(null);
   const [error, setError] = useState(null);
@@ -22,6 +27,11 @@ export function CallAgainModal({ user, selection, onClose, onDone }) {
     setError(null);
     setBusy(true);
     try {
+      const greetings = callParams.greetings(selection.type);
+      const changed =
+        greetings.outboundGreeting !== (selection.outbound_greeting ?? '') ||
+        (greetings.inboundGreeting !== undefined && greetings.inboundGreeting !== (selection.inbound_greeting ?? ''));
+      if (changed) await api.setSelectionGreetings(selection.selection_id, greetings);
       const res = await api.placeCall({ selectionId: selection.selection_id, to: selection.destination, params: callParams.params() });
       setCall(res.data);
       onDone();
@@ -49,7 +59,7 @@ export function CallAgainModal({ user, selection, onClose, onDone }) {
             Call placed from <strong>${call.from}</strong> to <strong>${selection.destination}</strong>.
             <code>${call.callSid}</code> <${Badge} value=${call.callStatus} />
           <//>`
-        : html`<${CallParamsFields} state=${callParams} />`}
+        : html`<${CallParamsFields} state=${callParams} type=${selection.type} />`}
       ${error && html`<${Notice} tone="bad">${errorText(error)}<//>`}
     <//>
   `;

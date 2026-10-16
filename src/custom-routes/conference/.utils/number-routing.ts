@@ -37,6 +37,12 @@ export type RouteDecision =
       leasePurpose?: string | null;
       /** True when an inbound call is a business returning a leased-number call. */
       isLeaseCallback?: boolean;
+      /**
+       * Stored greeting for this call: the selection's outbound greeting, or the
+       * lease's / dedicated number's inbound greeting. undefined = none stored
+       * (TAC default); '' = deliberately silent. A `welcomeGreeting` param wins.
+       */
+      storedGreeting?: string;
     }
   | { kind: 'static-message'; reason: 'lease_not_found' | 'one_way_number'; message: string };
 
@@ -76,6 +82,7 @@ export function resolveInboundRoute(to: string | undefined, from: string | undef
       leaseId: lease.leaseId,
       leasePurpose: lease.purpose,
       isLeaseCallback: true,
+      storedGreeting: lease.inboundGreeting ?? undefined,
     };
   }
 
@@ -84,10 +91,15 @@ export function resolveInboundRoute(to: string | undefined, from: string | undef
     return { kind: 'static-message', reason: 'one_way_number', message: STATIC_MESSAGES.one_way_number };
   }
 
-  const owner = dedicatedNumbers.findOwner(to);
+  const owner = dedicatedNumbers.findOwnerWithGreeting(to);
   if (owner) {
-    log.info({ to, externalCustomerId: owner }, 'Inbound to dedicated number routed to owner agent');
-    return { kind: 'agent', externalCustomerId: owner, scenario: 'unique' };
+    log.info({ to, externalCustomerId: owner.externalCustomerId }, 'Inbound to dedicated number routed to owner agent');
+    return {
+      kind: 'agent',
+      externalCustomerId: owner.externalCustomerId,
+      scenario: 'unique',
+      storedGreeting: owner.inboundGreeting ?? undefined,
+    };
   }
 
   return { kind: 'agent' };
@@ -120,5 +132,6 @@ export function resolveOutboundRoute(selectionId: string | undefined, from: stri
     leaseId: selection.leaseId ?? undefined,
     selectionId,
     leasePurpose: lease?.purpose ?? null,
+    storedGreeting: selection.outboundGreeting ?? undefined,
   };
 }

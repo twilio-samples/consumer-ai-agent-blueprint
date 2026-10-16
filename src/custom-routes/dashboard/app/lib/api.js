@@ -58,6 +58,8 @@ export const api = {
   getUser: (externalCustomerId) => request('GET', `/onboarding/users/${encodeURIComponent(externalCustomerId)}`),
   deleteUser: (externalCustomerId) => request('DELETE', `/onboarding/users/${encodeURIComponent(externalCustomerId)}`),
   selectCallerId: (body) => request('POST', '/caller-id/selection', body),
+  setSelectionGreetings: (selectionId, body) =>
+    request('PATCH', `/caller-id/selection/${encodeURIComponent(selectionId)}/greetings`, body),
   placeCall: (body) => request('POST', '/functions/place-outbound-call', body),
   release: (body) => request('POST', '/caller-id/release', body),
   addPoolNumbers: (pool, body) => request('POST', `/provisioning/pools/${pool}/numbers`, body),

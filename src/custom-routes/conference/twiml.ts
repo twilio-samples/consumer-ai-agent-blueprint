@@ -89,8 +89,15 @@ export function registerTwimlRoute(app: FastifyInstance, { config }: RouteContex
         return sendTwiml(reply, hangupTwiml(route.message, config.say));
       }
 
+      // A stored greeting (selection / lease / dedicated number) applies unless the
+      // call passed its own welcomeGreeting. '' is kept: it means "stay silent".
+      const callParams =
+        route.kind === 'agent' && route.storedGreeting !== undefined && params.welcomeGreeting === undefined
+          ? { ...params, welcomeGreeting: route.storedGreeting }
+          : params;
+
       await callContextCache.create(conferenceName, {
-        params,
+        params: callParams,
         direction,
         externalPhoneNumber,
         twilioPhoneNumber,

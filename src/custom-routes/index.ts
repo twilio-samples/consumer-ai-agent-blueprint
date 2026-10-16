@@ -6,6 +6,7 @@
  *   onboarding/                     user onboarding checks (OTP, identity match, SIM swap)
  *   caller-id/selection/            pick a caller ID per scenario (leased / one-way / dedicated)
  *   caller-id/release/              release the number(s) held for an external customer
+ *   caller-id/selection-greetings/  change a selection's stored welcome greetings
  *   caller-id/verification-status/  Twilio callback for on-behalf-of caller ID verification
  *   functions/bridge-primary-user/  add the end user to a live call (+ TAC tool)
  *   provisioning/                   grow / shrink the leased and one-way number pools
@@ -22,6 +23,7 @@ import { dashboardRoutes } from './dashboard/index.js';
 import { bridgePrimaryUserRoutes } from './functions/bridge-primary-user/index.js';
 import { callerIdReleaseRoutes } from './caller-id/release/index.js';
 import { callerIdSelectionRoutes } from './caller-id/selection/index.js';
+import { callerIdSelectionGreetingsRoutes } from './caller-id/selection-greetings/index.js';
 import { callerIdVerificationStatusRoutes } from './caller-id/verification-status/index.js';
 import { placeOutboundCallRoutes } from './functions/place-outbound-call/index.js';
 import { onboardingRoutes } from './onboarding/index.js';
@@ -33,6 +35,7 @@ export const customRoutes: CustomRouteModule[] = [
   placeOutboundCallRoutes,
   onboardingRoutes,
   callerIdSelectionRoutes,
+  callerIdSelectionGreetingsRoutes,
   callerIdReleaseRoutes,
   callerIdVerificationStatusRoutes,
   bridgePrimaryUserRoutes,

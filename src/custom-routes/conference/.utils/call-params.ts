@@ -47,6 +47,9 @@ export const RELAY_OPTION_PARAMS = [
   'hints',
 ] as const satisfies readonly (keyof VoiceTwiMLOptionsConversationRelay)[];
 
+/** Relay options where an empty string is a real value, not "unset". */
+const BLANK_ALLOWED = new Set<string>(['welcomeGreeting']);
+
 /**
  * Normalise a parsed Fastify query object to `Record<string, string>`.
  * Repeated keys (`?a=1&a=2`) keep the last value; reserved names are dropped.
@@ -77,7 +80,10 @@ export function buildRelayOptions(context: CallContext): VoiceTwiMLOptionsConver
 
   for (const key of RELAY_OPTION_PARAMS) {
     const value = context.params[key];
-    if (value === undefined || value === '') continue;
+    if (value === undefined) continue;
+    // welcomeGreeting="" is meaningful: it overrides TAC's default greeting with
+    // silence (the AI waits for the other side). Other options skip blanks.
+    if (value === '' && !BLANK_ALLOWED.has(key)) continue;
 
     const candidate = { [key]: value };
     const parsed = VoiceTwiMLOptionsConversationRelaySchema.safeParse(candidate);

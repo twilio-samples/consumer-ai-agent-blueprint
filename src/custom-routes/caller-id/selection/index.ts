@@ -8,8 +8,15 @@
  *     "destination": "+13125550123",          // number the agent will call
  *     "target": "business",                   // business (default) | primary-user
  *     "leaseTtlSeconds": 7200,                // REQUIRED for business-with-proxy
- *     "purpose": "christmas light quote"      // optional, stored on the lease for callbacks
+ *     "purpose": "christmas light quote",     // optional, stored on the lease for callbacks
+ *     "outboundGreeting": "Hi, I'm calling…", // optional; "" = silent (AI waits for the business)
+ *     "inboundGreeting": "Thanks for calling back…" // optional, scenarios 2 and 4 only
  *   }
+ *
+ * Greetings are stored on the selection (so a later call can reuse them). The
+ * inbound one is also copied to the lease / dedicated number, because a callback
+ * is routed by the number dialled, not by the selection. Omitted = TAC's default
+ * greeting; "" = silence.
  *
  * Every request (granted or denied) is written to `caller_id_selections` and
  * gets a `selectionId` for the audit trail. Flow:
@@ -20,7 +27,7 @@
  */
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { selections } from '../../../db/caller-id-inventory.js';
+import { dedicatedNumbers, leasedPool, selections } from '../../../db/caller-id-inventory.js';
 import { createChildLogger } from '../../../logger/index.js';
 import type { CustomRouteModule, RouteContext } from '../../types.js';
 import { publicUrl } from '../../common/.utils/twiml.js';
@@ -44,8 +51,14 @@ const requestSchema = z
     target: z.enum(CALLER_ID_TARGETS).default('business'),
     leaseTtlSeconds: z.number().int().positive().optional(),
     purpose: z.string().trim().max(500).optional(),
+    // Not turned into undefined when empty: "" is a real value (silence), distinct from omitted.
+    outboundGreeting: z.string().trim().max(1000).optional(),
+    inboundGreeting: z.string().trim().max(1000).optional(),
   })
   .strict();
+
+/** Scenarios where the business can call back and reach this customer's agent. */
+const INBOUND_GREETING_TYPES = new Set<string>(['business-with-proxy', 'unique']);
 
 function registerRoute(app: FastifyInstance, { config, twilioClient }: RouteContext): void {
   const { maxLeaseTtlSeconds } = config.callerId;
@@ -86,6 +99,11 @@ function registerRoute(app: FastifyInstance, { config, twilioClient }: RouteCont
             .code(400)
             .send({ status: 'failed', error: `leaseTtlSeconds exceeds maximum of ${maxLeaseTtlSeconds}` });
         }
+      }
+      if (input.inboundGreeting !== undefined && !INBOUND_GREETING_TYPES.has(type)) {
+        return reply
+          .code(400)
+          .send({ status: 'failed', error: 'inboundGreeting only applies to business-with-proxy and unique' });
       }
 
       log.info({ type, externalCustomerId, destination, target }, 'Caller ID selection requested');
@@ -190,7 +208,14 @@ function registerRoute(app: FastifyInstance, { config, twilioClient }: RouteCont
         leaseId: result.leaseId ?? null,
         authority: { ...authority },
         reason: null,
+        outboundGreeting: input.outboundGreeting ?? null,
+        inboundGreeting: input.inboundGreeting ?? null,
       });
+      // Callbacks find the customer by the number dialled, so the inbound greeting lives there too.
+      if (input.inboundGreeting !== undefined) {
+        if (type === 'business-with-proxy' && result.leaseId) leasedPool.setInboundGreeting(result.leaseId, input.inboundGreeting);
+        if (type === 'unique') dedicatedNumbers.setInboundGreeting(externalCustomerId, input.inboundGreeting);
+      }
       log.info(
         { selectionId: record.selectionId, type, callerId: result.callerId, leaseId: result.leaseId },
         'Caller ID granted',

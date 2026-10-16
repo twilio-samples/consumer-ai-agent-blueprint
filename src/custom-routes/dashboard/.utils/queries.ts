@@ -98,6 +98,7 @@ export function activeSelectionsFor(externalCustomerId: string, maxAgeSeconds: n
   const rows = db()
     .prepare(
       `SELECT s.selection_id, s.type, s.destination, s.caller_id, s.lease_id, s.created_at,
+              s.outbound_greeting, s.inbound_greeting,
               (SELECT COUNT(*) FROM outbound_call_attempts a WHERE a.selection_id = s.selection_id AND a.outcome = 'placed') AS calls_placed
        FROM caller_id_selections s
        WHERE s.external_customer_id = ? AND s.outcome = 'granted' AND s.created_at >= ?

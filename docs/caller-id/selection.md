@@ -17,7 +17,9 @@ Gives the AI a caller ID for a call it's about to place for a customer.
   "destination": "+13125550123",
   "target": "business",
   "leaseTtlSeconds": 7200,
-  "purpose": "christmas light installation quote"
+  "purpose": "christmas light installation quote",
+  "outboundGreeting": "Hi, I'm calling about a quote",
+  "inboundGreeting": "Thanks for calling back about the quote"
 }
 ```
 
@@ -29,6 +31,17 @@ Gives the AI a caller ID for a call it's about to place for a customer.
 | `target` | | `business` (default) \| `primary-user`. `on-behalf-of` requires `business`. |
 | `leaseTtlSeconds` | `business-with-proxy` only | Max `CALLER_ID_MAX_LEASE_TTL_SECONDS` (default 90 days) |
 | `purpose` | | Stored on the lease; given to the agent on callbacks |
+| `outboundGreeting` | | What the AI says when a call placed on this selection connects. `""` = silent |
+| `inboundGreeting` | `business-with-proxy` and `unique` only | What the AI says when the business calls back. `""` = silent |
+
+### Welcome greetings
+
+- **Three states:** omitted means TAC's default greeting ("Hello! How can I assist you today?"). `""` means **silent**: the AI says nothing and waits for the other side to speak. Any other text is spoken as written.
+- **Where they're stored:** both greetings are saved on the selection, so a later call (e.g. the dashboard's **Call again**) can reuse them. The inbound greeting is also copied to the lease (scenario 2) or the dedicated number (scenario 4). Callbacks are routed by the number dialled, not by the selection, so that's where they read it from. It outlives the selection and lasts as long as the lease or number.
+- **Which wins:**
+  - Outbound: `params.welcomeGreeting` on place-outbound-call (even `""`), then the selection's `outboundGreeting`, then TAC's default.
+  - Inbound: the lease's or dedicated number's greeting, then TAC's default. Calls to the one-way pool and unmatched lease callbacks hear the shared-number message instead.
+- **Change them later:** `PATCH /caller-id/selection/:selectionId/greetings` with `{ "outboundGreeting"?, "inboundGreeting"? }`. Omit a field to leave it unchanged; `null` clears it back to TAC's default. Changing the inbound greeting also updates the lease or dedicated number. The latest selection wins: a new scenario 4 selection with an inbound greeting replaces the dedicated number's greeting.
 
 ## Responses
 

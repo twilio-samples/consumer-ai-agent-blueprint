@@ -47,7 +47,7 @@ Two sub-tabs: **Users** and **Pools**.
 | Release a number | Expand the row → **Release** | `POST /caller-id/release` |
 | Delete a user | **Delete** | `DELETE /onboarding/users/:id` |
 
-- **Rows expand** to show the remaining check details, plus sub-rows for everything the user currently holds (leases, dedicated number, verified caller ID) and their still-usable caller-ID selections. A selection's **Expires** is when it can no longer place calls (`CALLER_ID_SELECTION_MAX_AGE_SECONDS` after it was made). Each selection has a **Call again** button: it places another call on that selection (same caller ID, same business) via `POST /functions/place-outbound-call`, without making a new selection. You can set the welcome greeting and other parameters again; they aren't stored from the earlier call. The server still checks the selection, so an expired selection or a released lease returns an error instead of calling.
+- **Rows expand** to show the remaining check details, plus sub-rows for everything the user currently holds (leases, dedicated number, verified caller ID) and their still-usable caller-ID selections. A selection's **Expires** is when it can no longer place calls (`CALLER_ID_SELECTION_MAX_AGE_SECONDS` after it was made). Each selection has a **Call again** button: it places another call on that selection (same caller ID, same business) via `POST /functions/place-outbound-call`, without making a new selection. The selection's outbound and inbound greetings are loaded for you to edit; changes are saved back to the selection (and the inbound one to its lease or dedicated number) before the call is placed. Other parameters aren't stored, so set them again if you need them. The server still checks the selection, so an expired selection or a released lease returns an error instead of calling.
 - **Twilio error codes** returned by the onboarding checks (OTP, identity match, SIM swap) show as red `error NNNNN` badges. Hover over one for what it means and a link to Twilio's error page. The meanings live in `app/lib/twilio-errors.js`; add a code there if a new one turns up.
 - **Calls are disabled** for users whose onboarding has expired; re-onboard them first.
 - **Existing IDs:** onboarding one that already exists shows a warning, because it **updates** that user:
@@ -78,7 +78,9 @@ The leased pool and the one-way pool, side by side.
 - See [provisioning.md](provisioning.md#api-provisioning) for the API.
 
 - **Every scenario also has:**
-  - **Welcome greeting:** what the AI says when the call connects
+  - **Outbound welcome greeting:** what the AI says when this call connects
+  - **Inbound welcome greeting** (scenarios 2 and 4 only): what the AI says when the business calls this number back. Pre-filled with "Hello, you've reached an AI Agent acting on behalf of a consumer, how can I help you?" (dashboard only; API callers that don't send one get TAC's default)
+  - The outbound one starts blank, and **blank means silent**: the AI waits for the other side to speak first. That's useful when a queue or IVR answers before a person does. Blank is sent as `""`, which overrides TAC's default greeting. Both are stored on the selection; see [caller-id/selection.md](caller-id/selection.md#welcome-greetings)
   - **Other parameters:** `key=value` lines passed to the call context, e.g. `language=es-ES`
 - **Scenario 1, first time:** the modal shows the verification code and waits. Answer Twilio's call, enter the code, then press **I've completed the call — continue**.
 

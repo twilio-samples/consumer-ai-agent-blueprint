@@ -1,6 +1,6 @@
 /**
  * Make a call for a user: pick the scenario, fill in its fields, then
- *   1. POST /caller-id/selection
+ *   1. POST /caller-id/selection (stores the outbound + inbound greetings on it)
  *   2. POST /functions/place-outbound-call (with the returned selectionId)
  *
  * Scenario 1 (on-behalf-of) may first return 202 pending_verification: we show
@@ -35,7 +35,7 @@ export function MakeCallModal({ user, onClose, onDone, initialType }) {
   const [to, setTo] = useState('');
   const [leaseTtlSeconds, setLeaseTtlSeconds] = useState(7200);
   const [purpose, setPurpose] = useState('');
-  const callParams = useCallParams(user);
+  const callParams = useCallParams();
 
   const [step, setStep] = useState('form'); // form | verifying | busy | done
   const [pending, setPending] = useState(null);
@@ -55,6 +55,7 @@ export function MakeCallModal({ user, onClose, onDone, initialType }) {
         destination: to.trim(),
         ...(fields.lease && { leaseTtlSeconds: Number(leaseTtlSeconds) }),
         ...(fields.lease && purpose.trim() && { purpose: purpose.trim() }),
+        ...callParams.greetings(type),
       });
       if (sel.status === 202) {
         setPending(sel.data);
@@ -142,7 +143,7 @@ export function MakeCallModal({ user, onClose, onDone, initialType }) {
                   <//>`}
               </div>
 
-              <${CallParamsFields} state=${callParams} />
+              <${CallParamsFields} state=${callParams} type=${type} />
             `}
       ${error && html`<${Notice} tone="bad">${errorText(error)}<//>`}
     <//>

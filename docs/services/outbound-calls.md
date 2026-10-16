@@ -26,7 +26,7 @@ curl -X POST https://<domain>/functions/place-outbound-call -H "Authorization: B
 |---|---|---|
 | `selectionId` | ✅ | From `POST /caller-id/selection` |
 | `to` | ✅ | E.164. **Must equal the selection's `destination`.** |
-| `params` | | Sent as query params on `/twiml`, the same as inbound (e.g. `welcomeGreeting`) |
+| `params` | | Sent as query params on `/twiml`, the same as inbound (e.g. `welcomeGreeting`). `welcomeGreeting: ""` means silent; omit it to use the selection's stored outbound greeting (or TAC's default if none) |
 
 - **`from` is not accepted** (`400`). The caller ID always comes from the selection.
 - **`selectionId` is added to `/twiml` by the server.** Any `params.selectionId` you send is overwritten.

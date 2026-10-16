@@ -24,6 +24,7 @@
 | `purpose` | Free text from the AI |
 | `context` | JSON: `lastOutboundAt`, `lastInboundAt`, `lastBridgeAt` |
 | `leased_at`, `expires_at`, `ended_at`, `last_call_at` | ISO-8601 |
+| `inbound_greeting` | Spoken on callbacks (migration 7). NULL = TAC default, `''` = silent |
 
 - **Unique index:** at most one active lease per (`pool_number`, `business_number`). This pair is the callback route.
 
@@ -44,6 +45,7 @@
 | `status` | `assigned` (bought for a customer) \| `retired` (released from Twilio). `reserved` is no longer used. |
 | `external_customer_id` | UNIQUE; cleared when retired, so the customer can be given a new number |
 | `assigned_at` | |
+| `inbound_greeting` | Spoken on calls to this number (migration 7). NULL = TAC default, `''` = silent |
 
 ## `caller_id_selections` (audit trail: grants *and* releases)
 
@@ -56,6 +58,7 @@
 | `authority` | JSON: the validate-authority result (allowed, reasons, signals) |
 | `reason` | Why it was denied or errored, or the release reason |
 | `created_at` | |
+| `outbound_greeting`, `inbound_greeting` | Greetings for calls on this selection (migration 7). NULL = TAC default, `''` = silent. See [selection.md](selection.md#welcome-greetings) |
 
 ## `outbound_call_attempts` (migration 4)
 

@@ -234,6 +234,21 @@ const MIGRATIONS: { version: number; name: string; sql: string }[] = [
       CREATE INDEX idx_events_type ON events (type, occurred_at);
     `,
   },
+  {
+    version: 7,
+    name: 'welcome_greetings',
+    // Per-call ConversationRelay greetings. NULL = not set (TAC's default
+    // greeting); '' = deliberately silent (the AI waits for the other side).
+    //   selections: both, so "Call again" can recall them
+    //   leases / dedicated_numbers: the inbound greeting, read when the business
+    //     calls back (callbacks are routed by the number, not the selection)
+    sql: `
+      ALTER TABLE caller_id_selections ADD COLUMN outbound_greeting TEXT;
+      ALTER TABLE caller_id_selections ADD COLUMN inbound_greeting TEXT;
+      ALTER TABLE leases ADD COLUMN inbound_greeting TEXT;
+      ALTER TABLE dedicated_numbers ADD COLUMN inbound_greeting TEXT;
+    `,
+  },
 ];
 
 export function runMigrations(db: DatabaseSync): void {

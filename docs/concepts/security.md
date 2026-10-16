@@ -30,7 +30,7 @@ Two kinds of caller, two kinds of auth, both **declared per route** and attached
 - **Protected routes:**
   - `place-outbound-call`
   - `/onboarding/*`
-  - `/caller-id/*`
+  - `/caller-id/*` (including `PATCH /caller-id/selection/:id/greetings`)
   - `bridge-primary-user`
   - `/provisioning/*` (buys and releases numbers, so it spends money: keep the key to operators)
   - `/dashboard/api/*`

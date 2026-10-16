@@ -31,6 +31,7 @@ Two stores, both single-process and **demo only**.
 | 4 | `create_outbound_call_attempts` | `outbound_call_attempts`: every place-call, tied to its selection |
 | 5 | `create_verified_caller_ids` | `verified_caller_ids` (scenario 1); audit outcome `pending_verification` |
 | 6 | `create_events` | `events`: append-only call lifecycle log |
+| 7 | `welcome_greetings` | Greeting columns on `caller_id_selections`, `leases` and `dedicated_numbers` |
 
 - **Never edit a shipped migration.** Add a new version instead.
 - **Each migration runs in its own transaction** and rolls back on error.
