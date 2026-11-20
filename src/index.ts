@@ -9,10 +9,11 @@
  *      can own it (TAC still serves /ws, the relay action callback and call events)
  *   5. an `onRoute` hook that adds auth to custom routes - registered BEFORE them:
  *        `config.twilioWebhook` -> Twilio signature validation
- *        `config.requireApiKey` -> Bearer FUNCTIONS_API_KEY
+ *        `config.requireApiKey` -> Bearer DASHBOARD_API_KEY
  *   6. custom routes from `src/custom-routes`
  *   7. the agent's `onMessageReady` handler (placeholder reply + a DEMO stand-in
  *      for the LLM's bridge_primary_user tool call - see the fenced block)
+ *   8. after start: close calls left "active" by a previous run that died mid-call
  */
 import 'dotenv/config';
 import formbody from '@fastify/formbody';
@@ -29,6 +30,7 @@ import { matchBridgeIntent } from './agent/bridge-intent.js';
 import { callContextCache } from './cache/call-context-cache.js';
 import { removeExpired as removeExpiredCallerIds } from './custom-routes/caller-id/.utils/verified-caller-id.js';
 import { leasedPool } from './db/caller-id-inventory.js';
+import { reconcileActiveCalls } from './custom-routes/conference/.utils/reconcile-calls.js';
 import { createChildLogger, logger } from './logger/index.js';
 
 const log = createChildLogger('bootstrap');
@@ -66,7 +68,7 @@ async function main(): Promise<void> {
     disabled: config.disableSignatureValidation,
   });
 
-  const validateApiKey = createApiKeyValidator(config.functionsApiKey);
+  const validateApiKey = createApiKeyValidator(config.dashboardApiKey);
 
   // Attach auth declared in route config. TAC's own routes validate internally
   // and set neither flag.
@@ -209,6 +211,11 @@ async function main(): Promise<void> {
     },
     'Server ready - point your phone number Voice URL at callerTwiml',
   );
+
+  // If the last run died mid-call it never got `conference-end`, so those calls
+  // still look active. Ask Twilio and close the ones that are over. Background:
+  // it must never delay or break startup.
+  void reconcileActiveCalls(twilioClient).catch((err: unknown) => log.error({ err }, 'Startup call reconcile failed'));
 }
 
 main().catch((err: unknown) => {

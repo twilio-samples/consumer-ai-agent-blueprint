@@ -2,7 +2,7 @@
  * API client. Reads go to /dashboard/api/*; writes go to the real product
  * endpoints so the dashboard exercises exactly what an AI integration would.
  *
- * The FUNCTIONS_API_KEY is held in sessionStorage (cleared when the tab
+ * The DASHBOARD_API_KEY is held in sessionStorage (cleared when the tab
  * closes) and sent as a Bearer token on every request.
  */
 const KEY_STORAGE = 'dashboard.apiKey';

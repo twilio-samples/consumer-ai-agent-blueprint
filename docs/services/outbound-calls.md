@@ -3,20 +3,20 @@
 Places a call that, once answered, follows **exactly the same path as an inbound call**: conference plus AI participant.
 
 - Code: `src/custom-routes/functions/place-outbound-call/index.ts`
-- Auth: `Authorization: Bearer <FUNCTIONS_API_KEY>`. You call this route, not Twilio.
+- Auth: `Authorization: Bearer <DASHBOARD_API_KEY>`. You call this route, not Twilio.
 - **Every call must be tied to a caller-ID selection.** There is no way to place a call without one.
 
 ## `POST /functions/place-outbound-call`
 
 ```bash
 # 1. get a caller ID
-curl -X POST https://<domain>/caller-id/selection -H "Authorization: Bearer $FUNCTIONS_API_KEY" \
+curl -X POST https://<domain>/caller-id/selection -H "Authorization: Bearer $DASHBOARD_API_KEY" \
   -H 'content-type: application/json' \
   -d '{"type":"business-one-way","externalCustomerId":"cust_123","destination":"+15551234567"}'
 # → { "selectionId": "CS…", "callerId": "+1…" }
 
 # 2. place the call with it
-curl -X POST https://<domain>/functions/place-outbound-call -H "Authorization: Bearer $FUNCTIONS_API_KEY" \
+curl -X POST https://<domain>/functions/place-outbound-call -H "Authorization: Bearer $DASHBOARD_API_KEY" \
   -H 'content-type: application/json' \
   -d '{"selectionId":"CS…","to":"+15551234567","params":{"welcomeGreeting":"Hi Sam"}}'
 # → 201 { "status": "placed", "attemptId": "OC…", "callSid": "CA…", "from": "+1…" }

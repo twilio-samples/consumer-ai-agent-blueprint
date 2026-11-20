@@ -21,7 +21,7 @@ export interface AppConfig {
   /** Local testing only: skip signature checks on custom routes. */
   disableSignatureValidation: boolean;
   /** Bearer token for routes we call ourselves (e.g. place-outbound-call). */
-  functionsApiKey?: string;
+  dashboardApiKey?: string;
   /** Outbound answering machine detection. */
   outboundAmd: OutboundAmdConfig;
   onboarding: OnboardingConfig;
@@ -110,7 +110,7 @@ export function loadAppConfig(): AppConfig {
     port: Number(process.env.PORT ?? 8000),
     host: process.env.HOST ?? '0.0.0.0',
     disableSignatureValidation: process.env.DISABLE_TWILIO_SIGNATURE_VALIDATION === 'true',
-    functionsApiKey: process.env.FUNCTIONS_API_KEY?.trim() || undefined,
+    dashboardApiKey: loadDashboardApiKey(),
     outboundAmd: loadOutboundAmdConfig(),
     onboarding: loadOnboardingConfig(),
     callerId: {
@@ -126,6 +126,22 @@ export function loadAppConfig(): AppConfig {
       language: process.env.SAY_LANGUAGE?.trim() || 'en-US',
     },
   };
+}
+
+/**
+ * DASHBOARD_API_KEY: bearer token for the dashboard and every API-key route.
+ * Renamed from FUNCTIONS_API_KEY, which is still read (with a warning) so
+ * existing .env files keep working.
+ */
+function loadDashboardApiKey(): string | undefined {
+  const key = process.env.DASHBOARD_API_KEY?.trim();
+  if (key) return key;
+  const legacy = process.env.FUNCTIONS_API_KEY?.trim();
+  if (legacy) {
+    console.warn('FUNCTIONS_API_KEY is deprecated; rename it to DASHBOARD_API_KEY in your .env (or re-run npm run setup).');
+    return legacy;
+  }
+  return undefined;
 }
 
 function loadOnBehalfOfVerification(): 'required' | 'skip' {

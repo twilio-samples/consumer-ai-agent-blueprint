@@ -8,13 +8,12 @@ From an empty checkout to an AI placing a call on behalf of an onboarded user.
 ## 0. Prerequisites
 
 - **Node.js 22.13 or newer.** Check with `node --version`.
-- **A Twilio account** with:
-  - an Account SID and Auth Token (Console → Account info)
-  - an **API key and secret** (Console → API keys & tokens → Create API key, type *Standard*)
-  - a **voice-capable Twilio phone number**
-  - to try **bridging the customer into a call**: an approved **Trust Hub Business Profile**. Without one, Twilio's concurrency limit blocks the third leg. Everything else works without it. See [twilio-approvals.md](twilio-approvals.md#voice-concurrency-required-for-bridging).
-- **An HTTPS tunnel** to your machine. These steps use [ngrok](https://ngrok.com); any tunnel works.
+- **A Twilio account.** You only need its **Account SID and Auth Token** (Console → Account info). Setup creates everything else.
+  - To try **bridging the customer into a call** you also need an approved **Trust Hub Business Profile**. Without one, Twilio's concurrency limit blocks the third leg. Everything else works without it. See [twilio-approvals.md](twilio-approvals.md#voice-concurrency-required-for-bridging).
+- **An HTTPS tunnel** to port 8000 on your machine. These steps use [ngrok](https://ngrok.com); any tunnel works. The app doesn't start or manage it.
 - **`jq`**, optional, to make the curl output readable.
+
+Using Claude Code? Ask it to "set up this repo": the `setup` skill walks through these steps.
 
 ## 1. Install
 
@@ -25,78 +24,61 @@ npm install
 
 ## 2. Start the tunnel
 
-The server listens on port `8000` by default. In a separate terminal:
+In a **separate terminal**, and leave it running:
 
 ```bash
 ngrok http 8000
 ```
 
-Copy the host from the `Forwarding` line, e.g. `abc123.ngrok.app`, **without** `https://`.
-
-- **The host must stay the same while you work.** Twilio signs every webhook with it. If it changes, re-run step 4 and update `TWILIO_VOICE_PUBLIC_DOMAIN`.
+- **The host must stay the same while you work.** Twilio signs every webhook with it. Free ngrok gives you a new host on every restart; when that happens, run `npm run update-domain`.
 - **To avoid that,** use a reserved ngrok domain: `ngrok http --url=<your-domain> 8000`.
 
-## 3. Configure `.env`
+## 3. Run setup
 
 ```bash
-cp .env.example .env
+npm run setup
 ```
 
-Fill in these values; leave everything else at its default for now:
+Press **Enter** to accept each default in brackets. It asks for:
 
-| Variable | Value |
+| Prompt | Notes |
 |---|---|
-| `TWILIO_ACCOUNT_SID` | `AC…` |
-| `TWILIO_AUTH_TOKEN` | your auth token |
-| `TWILIO_API_KEY` / `TWILIO_API_SECRET` | `SK…` / secret |
-| `TWILIO_PHONE_NUMBER` | your Twilio number, E.164 (`+1…`) |
-| `TWILIO_VOICE_PUBLIC_DOMAIN` | the ngrok host from step 2 |
-| `FUNCTIONS_API_KEY` | output of `openssl rand -hex 32` |
-| `TWILIO_VERIFY_BRAND_NAME` | the name in OTP texts, e.g. `GTMI DEMO` |
+| Account SID, Auth Token | The token is hidden as you type |
+| Public domain | Pre-filled with your running ngrok tunnel's host |
+| Brand name | Shown in OTP texts: "Your <brand> verification code is …" |
+| Main phone number | Pick one on your account, or buy one. It won't re-point a number another app uses (e.g. a Flex or Studio number) without asking |
+| Pool sizes | Defaults to topping up to **2 leased + 1 one-way** numbers (billed monthly; the price is shown). Enter `0` to skip |
 
-`TWILIO_TWIML_APP_SID` and `TWILIO_VERIFY_SERVICE_SID` come from the next step.
-
-## 4. Provision the TwiML App and the Verify Service
-
-```bash
-npm run provision -- --verify-brand "GTMI DEMO" --configure-number
-```
-
-This creates or updates three things. Re-running it is safe.
+Then it creates and saves everything:
 
 | Resource | What it's for |
 |---|---|
-| **TwiML App** (`tac-conference-agent`) | Its Voice URL is `https://<domain>/conference/agent-twiml`. Twilio uses it to bring the AI into each call's conference. |
-| **Verify Service** (friendly name = your brand) | Sends onboarding OTPs: "Your GTMI DEMO verification code is …" |
-| **Your phone number's Voice URL** (`--configure-number`) | Points it at `https://<domain>/twiml`, so inbound calls reach the agent |
+| **API key** (Standard) | The app's REST API access. The secret goes straight into `.env` |
+| **`DASHBOARD_API_KEY`** | Signs you in to the dashboard and the app's APIs |
+| **TwiML App** (`tac-conference-agent`) | Voice URL `https://<domain>/conference/agent-twiml`: brings the AI into each call's conference |
+| **Verify Service** (friendly name = your brand) | Sends onboarding OTPs |
+| **Main number + pool numbers** | Voice URL `https://<domain>/twiml`, so calls reach the agent |
+| **`.env`** | Written for you. Your existing values and comments are kept, and the old file is saved as `.env.backup-<time>`. Both are owner-only |
 
-The script prints two SIDs. **Add them to `.env`:**
+It finishes by running the same checks as `npm run doctor`, and prints your dashboard URL and sign-in key.
 
-```
-TWILIO_TWIML_APP_SID=AP…
-TWILIO_VERIFY_SERVICE_SID=VA…
-```
+- **Re-running is safe:** it reuses the API key, app, service and numbers it already set up.
+- **Scenario 4** numbers aren't bought here; each user gets one on demand.
+- **Change pools later** from the dashboard (**Management → Pools**) or the `/provisioning/*` API; see [provisioning.md](provisioning.md#number-pools).
 
-## 5. Buy the caller-ID pools
+<details>
+<summary>Prefer to do it by hand?</summary>
 
-Only scenarios 2 and 3 use pools. Scenario 1 uses the user's own number, and scenario 4 buys a number on demand.
+Copy `.env.example` to `.env` and fill in the Twilio values (create a *Standard* API key in the Console, and generate `DASHBOARD_API_KEY` with `openssl rand -hex 32`). Then run:
 
 ```bash
-# see what you'd get first (free)
-npm run provision:pool -- --pool leased  --count 5 --dry-run
-npm run provision:pool -- --pool one-way --count 3 --dry-run
-
-# then buy (each number is billed monthly)
-npm run provision:pool -- --pool leased  --count 5
-npm run provision:pool -- --pool one-way --count 3
+npm run provision -- --verify-brand "Acme AI" --configure-number   # writes the SIDs to .env
+npm run provision:pool -- --pool leased  --count 2
+npm run provision:pool -- --pool one-way --count 1
 ```
+</details>
 
-Later you can add or deactivate pool numbers from the dashboard (**Management → Pools**) or the `/provisioning/*` API. See [provisioning.md](provisioning.md#number-pools).
-
-- **Each number** has its Voice URL set to `/twiml` and is recorded in the local database (`./data/app.db`).
-- **Optional:** add `--area-code 312` to choose an area code.
-
-## 6. Start the server
+## 4. Start the server
 
 ```bash
 npm run dev
@@ -104,19 +86,24 @@ npm run dev
 
 - **Look for** `Server ready - point your phone number Voice URL at callerTwiml`.
 - **On first start** the database is created and its migrations run.
+- **Check it:** `npm run doctor`. Every line should be ✓.
 
-Set up shell variables for the remaining steps:
+## 5. Try it
+
+**Easiest:** open `https://<TWILIO_VOICE_PUBLIC_DOMAIN>/dashboard` (the host from `.env`, also printed by setup) and sign in with `DASHBOARD_API_KEY`. From there you can onboard a user, pick a caller ID in any of the four scenarios, place calls and release numbers. See [dashboard.md](dashboard.md).
+
+**Smoke test (optional):** call your main number. The AI answers. No LLM is connected, so whatever you say, it replies: "This is a demo app and is not connected to an LLM. You can, however, ask me to bridge the customer I represent into the call."
+
+**Or with curl**, as an AI platform would: steps 6-8. Set up shell variables first:
 
 ```bash
-export BASE="https://<your-ngrok-host>"
-export KEY="<your FUNCTIONS_API_KEY>"
+export BASE="https://$(grep ^TWILIO_VOICE_PUBLIC_DOMAIN .env | cut -d= -f2)"
+export KEY="$(grep ^DASHBOARD_API_KEY .env | cut -d= -f2)"
 export USER_PHONE="+1…"          # a phone you can answer; it will get an OTP text
 export BUSINESS="+1…"            # a number you're allowed to call, standing in for a business
 ```
 
-**Smoke test (optional):** call your Twilio number. The AI answers with your welcome greeting. No LLM is connected, so whatever you say, it replies: "This is a demo app and is not connected to an LLM. You can, however, ask me to bridge the customer I represent into the call." To check that your `/twiml` query parameters reached the call, look for `paramKeys` in the server's `Message ready` log line.
-
-## 7. Onboard a user
+## 6. Onboard a user
 
 Every caller-ID scenario requires an onboarded user whose onboarding hasn't expired.
 
@@ -163,7 +150,7 @@ curl -s -X POST "$BASE/onboarding/verify-otp" \
 curl -s "$BASE/onboarding/users/cust_demo" -H "Authorization: Bearer $KEY" | jq
 ```
 
-## 8. Select a caller ID, then place a call
+## 7. Select a caller ID, then place a call
 
 Every call takes two requests:
 
@@ -266,7 +253,7 @@ place_call "$SEL"
 - **`details.assignment`** is `provisioned` on the first request and `existing` after that.
 - **Inbound calls** to this number reach the user's agent.
 
-## 9. Release the user's numbers
+## 8. Release the user's numbers
 
 ```bash
 curl -s -X POST "$BASE/caller-id/release" \
@@ -285,18 +272,15 @@ To narrow it, add `"type": "business-with-proxy" | "unique" | "on-behalf-of"`, o
 
 | Symptom | Likely cause |
 |---|---|
-| `403 Invalid webhook signature` in the logs | `TWILIO_VOICE_PUBLIC_DOMAIN` doesn't match the host Twilio called. Fix it, then re-run step 4. |
-| Call connects but the AI never speaks | The TwiML App's Voice URL is wrong (it must be `https://…/conference/agent-twiml`, POST). Re-run step 4. |
-| `401 Unauthorized` | `Authorization: Bearer` doesn't match `FUNCTIONS_API_KEY` |
+| `403 Invalid webhook signature` in the logs | `TWILIO_VOICE_PUBLIC_DOMAIN` doesn't match the host Twilio called (usually: the tunnel restarted). Run `npm run update-domain`, then restart the server. |
+| Call connects but the AI never speaks | The TwiML App's Voice URL is wrong or on an old domain. `npm run doctor` shows it; `npm run update-domain` fixes it. |
+| `401 Unauthorized` | `Authorization: Bearer` doesn't match `DASHBOARD_API_KEY` |
 | `403 denied` from selection | Not onboarded, onboarding expired, or (scenario 1) OTP not approved. Check `reasons`. |
 | `409 destination_mismatch` | `to` in place-outbound-call must equal the selection's `destination` |
-| `503 leased_pool_exhausted` | Every leased number already has a lease to that business. Buy more in step 5, or from the dashboard (**Management → Pools**). |
-| Server won't start: `Missing required environment variable` | Finish steps 3 and 4 |
+| `503 leased_pool_exhausted` | Every leased number already has a lease to that business. Add more on the dashboard (**Management → Pools**). |
+| Server won't start: `Missing required environment variable` | Run `npm run setup` (step 3) |
+| A call didn't behave as expected | `npm run diagnose` explains the last call: events, call legs, webhooks and Twilio alerts |
 | Bridge request: busy tone, customer's phone never rings | No approved Trust Hub Business Profile, so Twilio's concurrency limit rejects the third leg (10004). Get the profile approved; bridging then works with no changes. See [twilio-approvals.md](twilio-approvals.md#voice-concurrency-required-for-bridging). |
-
-## Prefer a UI?
-
-Open **`$BASE/dashboard`** and sign in with your `FUNCTIONS_API_KEY`. It does everything in steps 7–9 with buttons: onboard, verify, make a call in each scenario, release, delete. It also shows the audit trail. See [dashboard.md](dashboard.md).
 
 ## Next steps
 

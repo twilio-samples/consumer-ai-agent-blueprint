@@ -5,7 +5,7 @@ Two kinds of caller, two kinds of auth, both **declared per route** and attached
 | Route config | Auth | For routes called by |
 |---|---|---|
 | `config: { twilioWebhook: true }` | `X-Twilio-Signature` validation | Twilio |
-| `config: { requireApiKey: true }` | `Authorization: Bearer <FUNCTIONS_API_KEY>` | You / the AI platform / the dashboard |
+| `config: { requireApiKey: true }` | `Authorization: Bearer <DASHBOARD_API_KEY>` | You / the AI platform / the dashboard |
 | neither | none (don't do this for new routes) | n/a |
 
 - **Wiring:** an `onRoute` hook in `src/index.ts` adds the right `preHandler` to each route before the custom routes register.
@@ -36,8 +36,9 @@ Two kinds of caller, two kinds of auth, both **declared per route** and attached
   - `/dashboard/api/*`
 - **The dashboard page itself** (`/dashboard`, `/dashboard/app/*`) is public but holds no data. It asks for the key and keeps it in `sessionStorage` for that tab. Its files are served from an explicit allow-list, so there's no path traversal.
 - **Comparison** uses `timingSafeEqual`, so response timing doesn't leak the key.
-- **Fails closed:** if `FUNCTIONS_API_KEY` is unset, protected routes return `503`.
-- **Generate a key:** `openssl rand -hex 32`.
+- **Fails closed:** if `DASHBOARD_API_KEY` is unset, protected routes return `503`.
+- **Generate a key:** `npm run setup` does it, or `openssl rand -hex 32`.
+- **`.env`** holds the Auth Token, API secret and this key. `npm run setup` writes it (and its backups) owner-only (600); all are gitignored.
 
 ## Personal data
 

@@ -53,17 +53,25 @@ The AI's "brain" is a placeholder: it replies with a fixed message saying it isn
 
 ## Quick start
 
-**[docs/quickstart.md](docs/quickstart.md)** walks through everything from scratch:
-1. install and set up the tunnel
-2. provision the TwiML App and the Verify (OTP) service
-3. buy the caller-ID pools
-4. onboard a user with curl
-5. select a caller ID for each of the 4 scenarios and place a call
-6. release the numbers
+All you need is a Twilio **Account SID and Auth Token**, Node 22.13+, and a tunnel to port 8000 (e.g. `ngrok http 8000`).
 
 ```bash
-npm install && cp .env.example .env     # then follow docs/quickstart.md
+npm install
+npm run setup      # asks for your SID + token, provisions everything, writes .env
+npm run dev        # then open the dashboard URL setup printed
 ```
+
+| Command | Does |
+|---|---|
+| `npm run setup` | Creates the API key, dashboard key, TwiML App, Verify Service, main number and pools; writes `.env`. Safe to re-run |
+| `npm run doctor` | Checks the whole setup (read-only) |
+| `npm run update-domain` | Re-points every webhook after your tunnel's host changes |
+| `npm run diagnose` | Explains the last call: events, call legs, webhooks, Twilio alerts |
+| `npm run reconcile` | Clears calls stuck as "active" after the server was killed mid-call (also runs at startup) |
+
+Using Claude Code? The repo ships skills for setup, domain updates, call diagnosis and a smoke test (`.claude/skills/`), plus a `CLAUDE.md`.
+
+**[docs/quickstart.md](docs/quickstart.md)** has the full walkthrough, including the curl steps an AI platform would use.
 
 ## Documentation
 

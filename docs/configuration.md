@@ -4,6 +4,8 @@ All settings are environment variables, usually in `.env`. Template: [`.env.exam
 
 ## Required
 
+`npm run setup` fills in every required value for you; see [provisioning.md](provisioning.md#npm-run-setup-start-here).
+
 | Variable | Used by | Notes |
 |---|---|---|
 | `TWILIO_ACCOUNT_SID` | everything | |
@@ -17,7 +19,7 @@ All settings are environment variables, usually in `.env`. Template: [`.env.exam
 
 | Variable | Default | Used by |
 |---|---|---|
-| `FUNCTIONS_API_KEY` | n/a (protected routes return 503 without it) | Every API-key route |
+| `DASHBOARD_API_KEY` | n/a (protected routes return 503 without it) | Every API-key route, and the dashboard sign-in. `npm run setup` generates it. Formerly `FUNCTIONS_API_KEY`, which is still read with a warning |
 | `TWILIO_VERIFY_SERVICE_SID` | n/a (onboarding returns 503 without it) | Onboarding OTP |
 | `TWILIO_VERIFY_BRAND_NAME` | n/a | Provision script (or `--verify-brand`) |
 | `ONBOARDING_TTL_DAYS` | `90` | Onboarding record expiry |

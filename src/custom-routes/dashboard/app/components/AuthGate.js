@@ -1,5 +1,5 @@
 /**
- * Asks for the FUNCTIONS_API_KEY before showing anything. The key is checked
+ * Asks for the DASHBOARD_API_KEY before showing anything. The key is checked
  * against a real endpoint and kept in sessionStorage for this tab only.
  */
 import { useState } from 'react';
@@ -34,7 +34,7 @@ export function AuthGate({ children }) {
     <div class="auth">
       <form class="auth-card" onSubmit=${submit}>
         <h1>Consumer AI Agent Dashboard</h1>
-        <p class="muted">Enter the server's <code>FUNCTIONS_API_KEY</code>. It's kept for this browser tab only.</p>
+        <p class="muted">Enter the server's <code>DASHBOARD_API_KEY</code>. It's kept for this browser tab only.</p>
         <${Field} label="API key">
           <input type="password" autocomplete="off" value=${key} onInput=${(e) => setKey(e.target.value)} autofocus />
         <//>

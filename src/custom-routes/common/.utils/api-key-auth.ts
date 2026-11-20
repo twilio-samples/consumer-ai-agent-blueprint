@@ -5,9 +5,9 @@
  * Routes opt in with `config: { requireApiKey: true }`; `src/index.ts` attaches
  * this preHandler to every such route. Clients send:
  *
- *   Authorization: Bearer <FUNCTIONS_API_KEY>
+ *   Authorization: Bearer <DASHBOARD_API_KEY>
  *
- * Fails closed: if FUNCTIONS_API_KEY is unset, protected routes return 503.
+ * Fails closed: if DASHBOARD_API_KEY is unset, protected routes return 503.
  * These routes are reachable through your public tunnel, and an open
  * "place a call" endpoint would let anyone dial out on your Twilio number.
  */
@@ -19,7 +19,7 @@ const log = createChildLogger('api-key-auth');
 
 declare module 'fastify' {
   interface FastifyContextConfig {
-    /** Set to `true` on a route to require `Authorization: Bearer <FUNCTIONS_API_KEY>`. */
+    /** Set to `true` on a route to require `Authorization: Bearer <DASHBOARD_API_KEY>`. */
     requireApiKey?: boolean;
   }
 }
@@ -32,12 +32,12 @@ function safeEqual(a: string, b: string): boolean {
 
 export function createApiKeyValidator(apiKey: string | undefined) {
   if (!apiKey) {
-    log.warn('FUNCTIONS_API_KEY is not set - API-key protected routes will reject every request');
+    log.warn('DASHBOARD_API_KEY is not set - API-key protected routes will reject every request');
   }
 
   return async function validateApiKey(request: FastifyRequest, reply: FastifyReply): Promise<void> {
     if (!apiKey) {
-      await reply.code(503).send({ error: 'FUNCTIONS_API_KEY is not configured' });
+      await reply.code(503).send({ error: 'DASHBOARD_API_KEY is not configured' });
       return;
     }
 

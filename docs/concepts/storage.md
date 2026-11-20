@@ -72,6 +72,7 @@ An append-only record of what happened on each call. Code: `src/db/events.ts`.
 - **`recordEvent()` never throws:** a logging failure can't break a call.
 - **New types** go in `EVENT_TYPES` in `src/db/events.ts`, with a label for the dashboard.
 - **Active calls** = a `call.received` with no `conference.ended`, `call.static_message` or `call.answering_machine` for the same conference, within 4 hours.
+- **Missed endings** are repaired by `reconcile-calls` (at startup, or `npm run reconcile`): calls Twilio says are over get a `conference.ended` event with `data.source = "reconcile"`. Nothing is deleted.
 
 ## In-memory cache
 

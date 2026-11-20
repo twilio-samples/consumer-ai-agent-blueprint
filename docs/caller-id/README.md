@@ -3,7 +3,7 @@
 Decides **which number the AI calls from** when it acts for an **external customer** (the end user), and what happens when someone calls that number back.
 
 - Code: `src/custom-routes/caller-id/` (selection, release) and `conference/.utils/number-routing.ts` (callbacks)
-- All endpoints need `Authorization: Bearer <FUNCTIONS_API_KEY>`.
+- All endpoints need `Authorization: Bearer <DASHBOARD_API_KEY>`.
 
 ## Docs
 

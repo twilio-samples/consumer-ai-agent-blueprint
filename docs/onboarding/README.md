@@ -3,7 +3,7 @@
 Runs identity, possession and fraud checks on a user's phone number and **stores what happened**.
 
 - It does **not** decide access. Consumers read the stored record and decide later.
-- Callers: the external AI (or any backend). All routes need `Authorization: Bearer <FUNCTIONS_API_KEY>`.
+- Callers: the external AI (or any backend). All routes need `Authorization: Bearer <DASHBOARD_API_KEY>`.
 - Detail: [checks.md](checks.md) · [data-model.md](data-model.md)
 
 ## Tiers

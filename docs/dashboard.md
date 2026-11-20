@@ -2,7 +2,7 @@
 
 An operator UI at **`/dashboard`** for running the whole flow without curl: onboard a user, verify their OTP, make calls in any scenario, inspect what was recorded, release numbers, and delete users.
 
-- **Open:** `https://<your-domain>/dashboard`. Sign in with `FUNCTIONS_API_KEY`; it's kept for that browser tab only.
+- **Open:** `https://<your-domain>/dashboard`. Sign in with `DASHBOARD_API_KEY`; it's kept for that browser tab only.
 - **Code:** `src/custom-routes/dashboard/`
 - **Refresh:** every 5 seconds while the tab is visible.
 
@@ -126,4 +126,4 @@ src/custom-routes/dashboard/
 
 - **Needs internet access** in the browser, to load React from the CDN.
 - **Single process:** like the rest of the demo, the numbers come from the local SQLite database.
-- **Active calls** are derived from events. A call whose `conference-end` webhook never arrived stays "active" for up to 4 hours.
+- **Active calls** are derived from events. A call whose `conference-end` webhook never arrived (e.g. the server was killed mid-call) would stay "active" for up to 4 hours. The server checks these against Twilio at startup and closes the finished ones; `npm run reconcile` does the same on demand.

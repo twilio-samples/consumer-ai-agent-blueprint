@@ -23,9 +23,9 @@ openai.chat.completions.create({ tools: Object.values(tools).map((t) => t.toOpen
 - **Testing without an LLM:** each tool also has an API-key-protected route that runs the same code:
 
 ```bash
-curl -X POST https://<domain>/functions/end-call   -H "Authorization: Bearer $FUNCTIONS_API_KEY" \
+curl -X POST https://<domain>/functions/end-call   -H "Authorization: Bearer $DASHBOARD_API_KEY" \
   -H 'content-type: application/json' -d '{"conferenceName":"CA…","farewell":"Thanks, goodbye."}'
-curl -X POST https://<domain>/functions/leave-call -H "Authorization: Bearer $FUNCTIONS_API_KEY" \
+curl -X POST https://<domain>/functions/leave-call -H "Authorization: Bearer $DASHBOARD_API_KEY" \
   -H 'content-type: application/json' -d '{"conferenceName":"CA…"}'
 ```
 

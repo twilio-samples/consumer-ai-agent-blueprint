@@ -5,7 +5,7 @@
  * Every call must be tethered to a caller-ID selection:
  *
  *   curl -X POST https://<domain>/functions/place-outbound-call \
- *     -H "Authorization: Bearer $FUNCTIONS_API_KEY" \
+ *     -H "Authorization: Bearer $DASHBOARD_API_KEY" \
  *     -H 'content-type: application/json' \
  *     -d '{"selectionId":"CS...","to":"+15551234567","params":{"welcomeGreeting":"Hi Sam"}}'
  *

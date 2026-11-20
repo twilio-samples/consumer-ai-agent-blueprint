@@ -10,6 +10,11 @@
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "start": "node dist/index.js",
+    "setup": "tsx src/scripts/setup.ts",
+    "doctor": "tsx src/scripts/doctor.ts",
+    "update-domain": "tsx src/scripts/update-domain.ts",
+    "diagnose": "tsx src/scripts/diagnose-call.ts",
+    "reconcile": "tsx src/scripts/reconcile-calls.ts",
     "build": "tsc -p tsconfig.json && node -e \"require('node:fs').cpSync('src/custom-routes/dashboard/app','dist/custom-routes/dashboard/app',{recursive:true})\"",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "provision": "tsx src/scripts/provision-twiml-app.ts",
