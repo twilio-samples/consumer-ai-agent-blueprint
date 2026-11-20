@@ -260,6 +260,41 @@ const MIGRATIONS: { version: number; name: string; sql: string }[] = [
       ALTER TABLE caller_id_selections ADD COLUMN revoked_reason TEXT;
     `,
   },
+  {
+    version: 9,
+    name: 'rename_onboarding_tiers',
+    // trial -> caller-id-only, full -> caller-id-sim-swap. SQLite can't alter a
+    // CHECK constraint, so rebuild the table and convert the rows.
+    sql: `
+      CREATE TABLE onboarding_users_new (
+        external_customer_id   TEXT PRIMARY KEY,
+        phone_number           TEXT NOT NULL,
+        tier                   TEXT NOT NULL CHECK (tier IN ('caller-id-only', 'caller-id-sim-swap')),
+        possession_status      TEXT NOT NULL,
+        ownership_status       TEXT NOT NULL,
+        sim_swap_status        TEXT NOT NULL,
+        device_intel_status    TEXT NOT NULL,
+        line_type              TEXT,
+        line_type_carrier      TEXT,
+        check_details          TEXT NOT NULL DEFAULT '{}',
+        terms_version          TEXT,
+        terms_accepted_at      TEXT,
+        created_at             TEXT NOT NULL,
+        updated_at             TEXT NOT NULL,
+        expires_at             TEXT NOT NULL
+      );
+      INSERT INTO onboarding_users_new
+        SELECT external_customer_id, phone_number,
+               CASE tier WHEN 'full' THEN 'caller-id-sim-swap' ELSE 'caller-id-only' END,
+               possession_status, ownership_status, sim_swap_status, device_intel_status,
+               line_type, line_type_carrier, check_details, terms_version, terms_accepted_at,
+               created_at, updated_at, expires_at
+        FROM onboarding_users;
+      DROP TABLE onboarding_users;
+      ALTER TABLE onboarding_users_new RENAME TO onboarding_users;
+      CREATE INDEX idx_onboarding_users_phone ON onboarding_users (phone_number);
+    `,
+  },
 ];
 
 export function runMigrations(db: DatabaseSync): void {

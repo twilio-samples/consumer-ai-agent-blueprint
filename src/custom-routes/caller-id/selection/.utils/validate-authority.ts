@@ -17,7 +17,7 @@
  *   setAuthorityPolicy(({ type, onboarding }) => {
  *     if (!onboarding) return deny('no_onboarding_record');
  *     if (onboarding.possessionStatus !== 'approved') return deny('possession_not_approved');
- *     if (type === 'business-with-proxy' && onboarding.tier !== 'full') return deny('full_tier_required');
+ *     if (type === 'business-with-proxy' && onboarding.tier !== 'caller-id-sim-swap') return deny('sim_swap_tier_required');
  *     return allow();
  *   });
  *

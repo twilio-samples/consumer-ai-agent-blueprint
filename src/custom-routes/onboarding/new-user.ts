@@ -1,14 +1,16 @@
 /**
  * POST /onboarding/new-user - accept a user, run checks, store the outcome.
  *
- *   trial: line type + OTP sent (possession pending); everything else skipped
- *   full:  line type + identity match + SIM swap + OTP sent; device intel skipped
+ *   caller-id-only:     line type + OTP sent (possession pending); everything else skipped
+ *   caller-id-sim-swap: line type + SIM swap + OTP sent, plus identity match if identity
+ *                       details are sent; device intel skipped
+ *   (trial / full are accepted as old names for these)
  *
  * Inline: the Lookup checks (one request) and the OTP send (~1-2s total).
  * Possession completes later via /onboarding/verify-otp.
  *
  * Re-posting the same externalCustomerId updates the record:
- *   - tier change (e.g. trial -> full) resets expires_at
+ *   - tier change (e.g. caller-id-only -> caller-id-sim-swap) resets expires_at
  *   - an EXPIRED record is re-onboarded from scratch: expires_at resets and a
  *     new OTP is required (the old possession approval is not reused)
  *   - otherwise an approved possession is kept if the phone number is unchanged
@@ -93,7 +95,7 @@ export function registerNewUserRoute(app: FastifyInstance, { config, twilioClien
       const deviceIntel = runDeviceIntelligenceCheck(tier, input.deviceIntelligenceToken);
 
       // --- Persist --------------------------------------------------------------
-      // TTL resets on create and on any tier change (e.g. trial -> full upgrade).
+      // TTL resets on create and on any tier change (e.g. caller-id-only -> caller-id-sim-swap).
       const resetExpiry = !existing || expired || existing.tier !== tier;
       const expiresAt = resetExpiry
         ? new Date(now.getTime() + config.onboarding.ttlDays * 24 * 60 * 60 * 1000).toISOString()

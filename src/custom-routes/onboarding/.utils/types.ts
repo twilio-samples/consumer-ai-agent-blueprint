@@ -5,7 +5,20 @@
  * user has "suitably passed" belongs to whoever consumes the record later.
  */
 
-export type OnboardingTier = 'trial' | 'full';
+/**
+ * Onboarding tiers: which checks run.
+ *   caller-id-only      OTP (possession) + line type. Enough to place calls.
+ *   caller-id-sim-swap  adds SIM swap, plus identity match if identity details are sent.
+ * Renamed from trial / full, which are still accepted on input (LEGACY_TIERS).
+ */
+export const ONBOARDING_TIERS = ['caller-id-only', 'caller-id-sim-swap'] as const;
+export type OnboardingTier = (typeof ONBOARDING_TIERS)[number];
+
+/** Old tier names, still accepted by the API and mapped on the way in. */
+export const LEGACY_TIERS: Record<string, OnboardingTier> = { trial: 'caller-id-only', full: 'caller-id-sim-swap' };
+
+/** The tier that runs SIM swap (and identity match, if identity details are given). */
+export const runsFraudChecks = (tier: OnboardingTier) => tier === 'caller-id-sim-swap';
 
 /** OTP channels supported by the possession check. */
 export type OtpChannel = 'sms' | 'call';

@@ -2,6 +2,7 @@
  * Request body validation for onboarding routes (zod, already a TAC dependency).
  */
 import { z } from 'zod';
+import { LEGACY_TIERS, ONBOARDING_TIERS } from './types.js';
 
 const E164 = /^\+[1-9]\d{6,14}$/;
 
@@ -30,7 +31,8 @@ export const newUserSchema = z
   .object({
     externalCustomerId: externalCustomerIdSchema,
     phoneNumber: z.string().trim().regex(E164, 'phoneNumber must be E.164, e.g. +15551234567'),
-    tier: z.enum(['trial', 'full']),
+    // Old names (trial / full) are mapped to the current ones.
+    tier: z.preprocess((v) => (typeof v === 'string' && LEGACY_TIERS[v]) || v, z.enum(ONBOARDING_TIERS)),
     termsVersion: z.string().trim().min(1).max(64),
     termsAcceptedAt: z.iso.datetime({ offset: true }),
     identity: identitySchema.optional(),

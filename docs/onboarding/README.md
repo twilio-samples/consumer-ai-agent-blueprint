@@ -1,6 +1,6 @@
 # Onboarding
 
-Runs identity, possession and fraud checks on a user's phone number and **stores what happened**.
+Confirms a user holds their phone number (OTP), records its line type, and optionally runs fraud checks (SIM swap, identity match). It **stores what happened**.
 
 - It does **not** decide access. Consumers read the stored record and decide later.
 - Callers: the external AI (or any backend). All routes need `Authorization: Bearer <DASHBOARD_API_KEY>`.
@@ -8,10 +8,14 @@ Runs identity, possession and fraud checks on a user's phone number and **stores
 
 ## Tiers
 
-| Tier | Checks run | Skipped |
-|---|---|---|
-| `trial` | line type, possession (OTP) | ownership, SIM swap, device intel |
-| `full` | line type, possession, ownership, SIM swap | device intel (not implemented) |
+| Tier (`tier`) | Label | Checks run | Skipped |
+|---|---|---|---|
+| `caller-id-only` | Caller ID only | line type, possession (OTP) | ownership, SIM swap, device intel |
+| `caller-id-sim-swap` | Caller ID + SIM swap check | line type, possession, SIM swap, plus ownership (identity match) **only if `identity` is sent** | device intel (not implemented) |
+
+- **Start with `caller-id-only`.** The OTP proves the user holds the phone, which is what placing calls on their behalf needs. Nothing else is required.
+- **Identity details are optional,** even on `caller-id-sim-swap`. Leave them out unless you want an identity match signal.
+- **Old names still work:** `trial` and `full` are accepted on input and stored as `caller-id-only` / `caller-id-sim-swap`. Responses always use the new names.
 
 ## Flow
 
@@ -30,10 +34,22 @@ Runs identity, possession and fraud checks on a user's phone number and **stores
 {
   "externalCustomerId": "cust_123",
   "phoneNumber": "+13125550123",
-  "tier": "full",
+  "tier": "caller-id-only",
   "termsVersion": "2026-10-01",
   "termsAcceptedAt": "2026-10-13T17:00:00Z",
-  "otpChannel": "sms",
+  "otpChannel": "sms"
+}
+```
+
+With the SIM swap tier and the optional identity match:
+
+```json
+{
+  "externalCustomerId": "cust_123",
+  "phoneNumber": "+13125550123",
+  "tier": "caller-id-sim-swap",
+  "termsVersion": "2026-10-01",
+  "termsAcceptedAt": "2026-10-13T17:00:00Z",
   "identity": {
     "firstName": "Sam", "lastName": "Lee",
     "addressLine1": "1 Main St", "addressLine2": "Apt 2",
@@ -88,7 +104,7 @@ Runs identity, possession and fraud checks on a user's phone number and **stores
 ## Re-posting the same customer
 
 - Updates the existing row. It never creates a duplicate.
-- A tier change (e.g. trial → full) resets `expiresAt`.
+- A tier change (e.g. `caller-id-only` → `caller-id-sim-swap`) resets `expiresAt`.
 - **An expired record** is re-onboarded from scratch: `expiresAt` resets and a **new OTP is sent**, even if possession was approved before.
 - A possession check that's already `approved` is kept if the phone number is unchanged. Otherwise a new OTP is sent.
 - The same phone number under different customer IDs is allowed.

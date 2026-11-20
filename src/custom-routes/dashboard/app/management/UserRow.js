@@ -3,7 +3,7 @@
  * everything else and sub-rows for what they currently hold.
  */
 import { Fragment } from 'react';
-import { formatTime, relative, scenarioLabel } from '../lib/format.js';
+import { formatTime, relative, scenarioLabel, tierLabel } from '../lib/format.js';
 import { Badge, Button, ErrorBadge, JsonBlock, html } from '../lib/ui.js';
 
 const COLUMNS = 9;
@@ -73,7 +73,7 @@ export function UserRow({ user, expanded, onToggle, onVerify, onCall, onCallAgai
         <td class="chevron">${expanded ? '▾' : '▸'}</td>
         <td><strong>${user.externalCustomerId}</strong></td>
         <td><code>${user.phoneNumber}</code></td>
-        <td><${Badge} value=${user.tier} /></td>
+        <td><span class="badge">${tierLabel(user.tier)}</span></td>
         <td><${Badge} value=${c.possession.status} /> <${ErrorBadge} code=${c.possession.errorCode} message=${c.possession.errorMessage} /></td>
         <td><${Badge} value=${c.ownership.status} /> <${ErrorBadge} code=${c.ownership.errorCode} message=${c.ownership.errorMessage} />${c.ownership.summaryScore != null ? html` <span class="muted small">${c.ownership.summaryScore}</span>` : ''}</td>
         <td>${user.expired ? html`<${Badge} value="expired" />` : relative(user.expiresAt)}</td>

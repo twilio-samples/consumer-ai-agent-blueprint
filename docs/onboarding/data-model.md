@@ -10,7 +10,7 @@
 |---|---|---|
 | `external_customer_id` | TEXT PK | Supplied by the caller |
 | `phone_number` | TEXT | E.164, indexed, duplicates allowed |
-| `tier` | TEXT | `trial` \| `full` |
+| `tier` | TEXT | `caller-id-only` \| `caller-id-sim-swap` (migration 9 renamed `trial` / `full`) |
 | `possession_status` | TEXT | see below |
 | `ownership_status` | TEXT | see below |
 | `sim_swap_status` | TEXT | see below |

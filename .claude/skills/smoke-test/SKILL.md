@@ -23,7 +23,7 @@ Tell the user to open `https://<TWILIO_VOICE_PUBLIC_DOMAIN>/dashboard` (sign in 
 BASE=https://$(grep ^TWILIO_VOICE_PUBLIC_DOMAIN .env | cut -d= -f2)
 KEY=$(grep ^DASHBOARD_API_KEY .env | cut -d= -f2)
 curl -s -X POST $BASE/onboarding/new-user -H "Authorization: Bearer $KEY" -H 'content-type: application/json' \
-  -d "{\"externalCustomerId\":\"smoke-1\",\"phoneNumber\":\"+1USERPHONE\",\"tier\":\"trial\",\"termsVersion\":\"v1\",\"termsAcceptedAt\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\",\"otpChannel\":\"sms\"}"
+  -d "{\"externalCustomerId\":\"smoke-1\",\"phoneNumber\":\"+1USERPHONE\",\"tier\":\"caller-id-only\",\"termsVersion\":\"v1\",\"termsAcceptedAt\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\",\"otpChannel\":\"sms\"}"
 # then /onboarding/verify-otp with the code, /caller-id/selection, /functions/place-outbound-call
 ```
 

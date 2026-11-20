@@ -6,11 +6,14 @@
  *   - tier change or an expired record resets the expiry
  *   - an approved OTP is kept only if the phone number is unchanged and the
  *     record hasn't expired; otherwise a new OTP is sent
+ *
+ * Defaults to the lightest tier (Caller ID only: OTP + line type). Identity
+ * details only apply to the SIM swap tier, and stay optional and collapsed.
  */
 import { useState } from 'react';
 import { Modal } from '../components/Modal.js';
 import { api } from '../lib/api.js';
-import { errorText } from '../lib/format.js';
+import { errorText, TIERS, tierValue } from '../lib/format.js';
 import { useAction } from '../lib/hooks.js';
 import { Button, Field, Notice, html } from '../lib/ui.js';
 
@@ -31,7 +34,7 @@ export function AddUserModal({ existingIds, onClose, onDone, initial }) {
   const [form, setForm] = useState({
     externalCustomerId: initial?.externalCustomerId ?? '',
     phoneNumber: initial?.phoneNumber ?? '',
-    tier: initial?.tier ?? 'full',
+    tier: initial?.tier ? tierValue(initial.tier) : 'caller-id-only',
     termsVersion: initial?.termsVersion ?? 'v1',
     otpChannel: 'sms',
   });
@@ -40,10 +43,12 @@ export function AddUserModal({ existingIds, onClose, onDone, initial }) {
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
 
   const id = form.externalCustomerId.trim();
+  const fraudTier = form.tier === 'caller-id-sim-swap';
   const isUpdate = existingIds.has(id);
 
   const submit = useAction(async () => {
-    const cleanIdentity = Object.fromEntries(Object.entries(identity).filter(([, v]) => v?.trim()));
+    // Identity match only runs on the SIM swap tier, so only send it there.
+    const cleanIdentity = fraudTier ? Object.fromEntries(Object.entries(identity).filter(([, v]) => v?.trim())) : {};
     const res = await api.onboard({
       ...form,
       externalCustomerId: id,
@@ -75,10 +80,9 @@ export function AddUserModal({ existingIds, onClose, onDone, initial }) {
         <${Field} label="Phone number" hint="E.164, e.g. +13125550123">
           <input value=${form.phoneNumber} onInput=${set('phoneNumber')} placeholder="+1…" />
         <//>
-        <${Field} label="Tier" hint="trial: OTP + line type · full: adds identity match + SIM swap">
+        <${Field} label="Checks" hint=${TIERS[form.tier].runs}>
           <select value=${form.tier} onChange=${set('tier')}>
-            <option value="full">full</option>
-            <option value="trial">trial</option>
+            ${Object.entries(TIERS).map(([value, t]) => html`<option key=${value} value=${value}>${t.label}</option>`)}
           </select>
         <//>
         <${Field} label="OTP channel">
@@ -99,10 +103,12 @@ export function AddUserModal({ existingIds, onClose, onDone, initial }) {
         and the record hasn't expired; otherwise a new code is sent.
       <//>`}
 
-      <button class="link" onClick=${() => setShowIdentity(!showIdentity)}>
-        ${showIdentity ? '▾' : '▸'} Identity details (optional — used for identity match on the full tier)
-      </button>
-      ${showIdentity &&
+      ${fraudTier &&
+      html`<button class="link" onClick=${() => setShowIdentity(!showIdentity)}>
+        ${showIdentity ? '▾' : '▸'} Optional: identity match (name, address, date of birth). Not needed to place calls.
+      </button>`}
+      ${fraudTier &&
+      showIdentity &&
       html`<div class="form-grid">
         ${IDENTITY_FIELDS.map(
           ([k, label]) => html`<${Field} key=${k} label=${label}>

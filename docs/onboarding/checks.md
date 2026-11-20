@@ -24,7 +24,7 @@ All Lookup-based checks share **one** Lookup v2 request (`Fields=line_type_intel
   - `unavailable`: the destination can't receive a code (e.g. 60205 landline, 60410 blocked)
 - Details: `verificationSid`, `channel`, `sendCount`, `lastSentAt`, `approvedAt`, `errorCode`
 
-## Ownership (Identity Match), `full` only
+## Ownership (Identity Match), `caller-id-sim-swap` only, and only if `identity` is sent
 
 - API: Lookup `identity_match`, with the `identity` fields as query params
 - Statuses:
@@ -40,7 +40,7 @@ All Lookup-based checks share **one** Lookup v2 request (`Fields=line_type_intel
   - Available in US, CA, GB, BR, NL, IT, ES, DE and FR.
   - `nationalIdMatch` is `null` unless your account has completed Twilio KYC.
 
-## SIM swap, `full` only
+## SIM swap, `caller-id-sim-swap` only
 
 - API: Lookup `sim_swap`
 - Statuses:
@@ -55,7 +55,7 @@ All Lookup-based checks share **one** Lookup v2 request (`Fields=line_type_intel
   - `swappedPeriod` is fixed when Twilio onboards you to SIM Swap. To change it, contact Twilio Support.
   - Coverage: FR, DE, IT, NL, ES, GB, BR, CO, CA, US.
 
-## Device intelligence, `full` only (not implemented)
+## Device intelligence, `caller-id-sim-swap` only (not implemented)
 
 - Always `skipped` with reason `not_implemented`.
 - Needs: private beta access and a client-side SDK producing `deviceIntelligenceToken`.

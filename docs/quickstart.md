@@ -115,16 +115,15 @@ curl -s -X POST "$BASE/onboarding/new-user" \
   -d "{
     \"externalCustomerId\": \"cust_demo\",
     \"phoneNumber\": \"$USER_PHONE\",
-    \"tier\": \"full\",
+    \"tier\": \"caller-id-only\",
     \"termsVersion\": \"2026-10-01\",
     \"termsAcceptedAt\": \"$(date -u +%Y-%m-%dT%H:%M:%SZ)\",
-    \"otpChannel\": \"sms\",
-    \"identity\": { \"firstName\": \"Sam\", \"lastName\": \"Lee\", \"addressLine1\": \"1 Main St\", \"city\": \"Chicago\", \"state\": \"IL\", \"postalCode\": \"60610\", \"countryCode\": \"US\" }
+    \"otpChannel\": \"sms\"
   }" | jq
 ```
 
 - **Expect** `201 { "status": "accepted", "user": { "checks": { "possession": { "status": "pending" }, … } } }`.
-- **`tier: "trial"`** runs only the OTP and line type. **`full`** also runs identity match and SIM swap.
+- **`tier: "caller-id-only"`** runs the OTP and line type: all you need to place calls. **`caller-id-sim-swap`** adds a SIM swap check, and an identity match if you also send an optional `identity` object (name, address, date of birth). See [onboarding/README.md](onboarding/README.md#tiers).
 - **Checks your account isn't approved for** show `unavailable`. See [twilio-approvals.md](twilio-approvals.md).
 
 ### 7b. Submit the code the user received

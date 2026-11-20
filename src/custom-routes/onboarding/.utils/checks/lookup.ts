@@ -15,11 +15,12 @@
  */
 import type { Twilio } from 'twilio';
 import { createChildLogger } from '../../../../logger/index.js';
-import type {
-  CheckDetails,
-  CheckStatus,
-  IdentityInput,
-  OnboardingTier,
+import {
+  runsFraudChecks,
+  type CheckDetails,
+  type CheckStatus,
+  type IdentityInput,
+  type OnboardingTier,
 } from '../types.js';
 
 const log = createChildLogger('onboarding-lookup');
@@ -62,8 +63,8 @@ export async function runLookupChecks(
   identity: IdentityInput | undefined,
 ): Promise<LookupOutcome> {
   const idParams = identityParams(identity);
-  const wantOwnership = tier === 'full' && Object.keys(idParams).length > 0;
-  const wantSimSwap = tier === 'full';
+  const wantOwnership = runsFraudChecks(tier) && Object.keys(idParams).length > 0;
+  const wantSimSwap = runsFraudChecks(tier);
 
   const fields = ['line_type_intelligence', ...(wantOwnership ? ['identity_match'] : []), ...(wantSimSwap ? ['sim_swap'] : [])];
   log.info(
@@ -84,7 +85,7 @@ export async function runLookupChecks(
   // --- Ownership --------------------------------------------------------------
   let ownershipStatus: CheckStatus;
   let ownership: CheckDetails['ownership'];
-  if (tier !== 'full') {
+  if (!runsFraudChecks(tier)) {
     ownershipStatus = 'skipped';
     ownership = { skipReason: 'not_required_for_tier' };
   } else if (!wantOwnership) {
@@ -106,7 +107,7 @@ export async function runLookupChecks(
   // --- SIM swap ---------------------------------------------------------------
   let simSwapStatus: CheckStatus;
   let simSwap: CheckDetails['simSwap'];
-  if (tier !== 'full') {
+  if (!runsFraudChecks(tier)) {
     simSwapStatus = 'skipped';
     simSwap = { skipReason: 'not_required_for_tier' };
   } else if (lineType && !SIM_LINE_TYPES.has(lineType)) {

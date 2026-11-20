@@ -12,7 +12,7 @@ An operator UI at **`/dashboard`** for running the whole flow without curl: onbo
 
 | Tile | Shows |
 |---|---|
-| Registered users | Total; full / trial / expired / OTP approved |
+| Registered users | Total; Caller ID only / + SIM swap / expired / OTP approved |
 | Leased pool | Free numbers / total, numbers leased, active leases |
 | Peak concurrent leases (24h) | Highest number of simultaneous leases vs pool size: "how close to maxing out". Turns amber at 80%. |
 | One-way pool | Total; numbers used in the last 24h |

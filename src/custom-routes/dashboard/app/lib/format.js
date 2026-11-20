@@ -29,6 +29,15 @@ export function relative(iso) {
   return diff >= 0 ? `in ${text}` : `${text} ago`;
 }
 
+/** Onboarding tiers (API value -> label and what runs). Same values as the API. */
+export const TIERS = {
+  'caller-id-only': { label: 'Caller ID only', runs: 'OTP + line type. Enough to place calls.' },
+  'caller-id-sim-swap': { label: 'Caller ID + SIM swap check', runs: 'Adds a SIM swap check, and identity match if you add identity details.' },
+};
+const LEGACY_TIERS = { trial: 'caller-id-only', full: 'caller-id-sim-swap' };
+export const tierValue = (tier) => LEGACY_TIERS[tier] ?? tier;
+export const tierLabel = (tier) => TIERS[tierValue(tier)]?.label ?? tier;
+
 export const SCENARIOS = {
   'on-behalf-of': { n: 1, label: "On behalf of (user's own number)" },
   'business-with-proxy': { n: 2, label: 'Business with proxy (leased)' },

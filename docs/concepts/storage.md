@@ -33,6 +33,7 @@ Two stores, both single-process and **demo only**.
 | 6 | `create_events` | `events`: append-only call lifecycle log |
 | 7 | `welcome_greetings` | Greeting columns on `caller_id_selections`, `leases` and `dedicated_numbers` |
 | 8 | `selection_revocation` | `revoked_at`, `revoked_reason` on `caller_id_selections` |
+| 9 | `rename_onboarding_tiers` | Rebuilds `onboarding_users`: tier `trial` → `caller-id-only`, `full` → `caller-id-sim-swap` |
 
 - **Never edit a shipped migration.** Add a new version instead.
 - **Each migration runs in its own transaction** and rolls back on error.

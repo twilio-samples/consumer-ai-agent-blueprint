@@ -10,7 +10,7 @@ The AI's "brain" is a placeholder: it replies with a fixed message saying it isn
 |---|---|
 | **Conference calls** | Every call, inbound or outbound, runs in a conference. The AI joins as a participant, so humans can be added later. |
 | **Outbound calls** | Places a call, tied to a caller-ID selection, that behaves exactly like an inbound one. Optional answering-machine detection, and every attempt is audited. |
-| **Onboarding** | Checks a user's phone number (OTP, identity match, SIM swap, line type) and stores the results. |
+| **Onboarding** | Confirms the user holds their phone (OTP) and records its line type; optionally adds a SIM swap check and identity match. Stores the results. |
 | **Caller-ID selection** | Picks the number the AI calls from (the user's own verified number, leased, shared or dedicated), and records every decision. |
 | **Caller-ID release** | Hands a customer's numbers back to the pools. |
 | **Bridge primary user** | Lets the AI pull the user into a live call with a business. |

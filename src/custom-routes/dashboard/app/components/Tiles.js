@@ -45,7 +45,7 @@ export function Tiles({ stats }) {
       <${Tile}
         label="Registered users"
         value=${users.total}
-        detail=${`${users.full} full · ${users.trial} trial · ${users.expired} expired · ${users.possessionApproved} OTP approved`}
+        detail=${`${users.callerIdOnly} caller ID only · ${users.callerIdSimSwap} + SIM swap · ${users.expired} expired · ${users.possessionApproved} OTP approved`}
       />
       <${Tile}
         label="Peak concurrent leases (24h)"

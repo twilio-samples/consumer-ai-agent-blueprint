@@ -14,8 +14,8 @@ export function userCounts() {
   const now = new Date().toISOString();
   return {
     total: count('SELECT COUNT(*) AS n FROM onboarding_users'),
-    trial: count(`SELECT COUNT(*) AS n FROM onboarding_users WHERE tier = 'trial'`),
-    full: count(`SELECT COUNT(*) AS n FROM onboarding_users WHERE tier = 'full'`),
+    callerIdOnly: count(`SELECT COUNT(*) AS n FROM onboarding_users WHERE tier = 'caller-id-only'`),
+    callerIdSimSwap: count(`SELECT COUNT(*) AS n FROM onboarding_users WHERE tier = 'caller-id-sim-swap'`),
     expired: count('SELECT COUNT(*) AS n FROM onboarding_users WHERE expires_at <= ?', now),
     possessionApproved: count(`SELECT COUNT(*) AS n FROM onboarding_users WHERE possession_status = 'approved'`),
   };

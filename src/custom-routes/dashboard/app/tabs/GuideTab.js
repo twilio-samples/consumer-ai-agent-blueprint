@@ -72,7 +72,7 @@ export function GuideTab() {
         <h2>The AI calls a business for a user</h2>
         <${Flow}
           steps=${[
-            { n: 1, title: 'Onboard user', detail: 'OTP proves they hold the phone; identity match + SIM swap on full tier' },
+            { n: 1, title: 'Onboard user', detail: 'OTP proves they hold the phone; an optional tier adds a SIM swap check' },
             { n: 2, title: 'Select caller ID', detail: 'authority check, then a number for the chosen scenario' },
             { n: 3, title: 'Make call', detail: 'from the selected number; the business answers and the AI joins' },
           ]}

@@ -12,7 +12,7 @@
  *   - map its recommendation (e.g. BLOCK / HEADLESS_BROWSER_AUTOMATION) into
  *     status `completed` + details, mirroring the Lookup checks
  */
-import type { CheckDetails, CheckStatus, OnboardingTier } from '../types.js';
+import { runsFraudChecks, type CheckDetails, type CheckStatus, type OnboardingTier } from '../types.js';
 
 export function runDeviceIntelligenceCheck(
   tier: OnboardingTier,
@@ -20,6 +20,6 @@ export function runDeviceIntelligenceCheck(
 ): { status: CheckStatus; details: NonNullable<CheckDetails['deviceIntel']> } {
   return {
     status: 'skipped',
-    details: { skipReason: tier === 'full' ? 'not_implemented' : 'not_required_for_tier' },
+    details: { skipReason: runsFraudChecks(tier) ? 'not_implemented' : 'not_required_for_tier' },
   };
 }
