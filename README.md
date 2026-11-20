@@ -2,7 +2,15 @@
 
 A blueprint for a **consumer AI agent that makes and takes phone calls on behalf of a person**. It's built on [Twilio Agent Connect](https://github.com/twilio/twilio-agent-connect-typescript) (TAC 2.4.0, TypeScript).
 
-The AI's "brain" is a placeholder: it replies with a fixed message saying it isn't connected to an LLM, and you replace it with your LLM. Everything around it is real: phone calls, verifying who the user is, choosing which number to call from, and routing callbacks.
+The AI's "brain" is a placeholder: it replies with a fixed message saying it isn't connected to an LLM, and you replace it with your LLM. Everything around it is real: phone calls, confirming the user holds their phone number, choosing which number to call from, and routing callbacks.
+
+**Terms used throughout the docs:**
+
+| Term | Means |
+|---|---|
+| **User** | The consumer the AI acts for, identified by `externalCustomerId`. Called the **primary user** once bridged into a call (conference label `primary-user`) |
+| **Business** | Whoever the AI calls, or who calls back. Its conference leg is the first one on the call, labelled `customer` |
+| **AI platform** | Your system: it calls this app's APIs and supplies the LLM |
 
 ## What it provides
 
@@ -12,7 +20,7 @@ The AI's "brain" is a placeholder: it replies with a fixed message saying it isn
 | **Outbound calls** | Places a call, tied to a caller-ID selection, that behaves exactly like an inbound one. Optional answering-machine detection, and every attempt is audited. |
 | **Onboarding** | Confirms the user holds their phone (OTP) and records its line type; optionally adds a SIM swap check and identity match. Stores the results. |
 | **Caller-ID selection** | Picks the number the AI calls from (the user's own verified number, leased, shared or dedicated), and records every decision. |
-| **Caller-ID release** | Hands a customer's numbers back to the pools. |
+| **Caller-ID release** | Hands a user's numbers back to the pools. |
 | **Bridge primary user** | Lets the AI pull the user into a live call with a business. |
 | **Agent tools** | Tools for an LLM: bridge the user in, end the call, or leave so the user and business keep talking. |
 | **Provisioning** | Grows and shrinks the leased and one-way number pools (`/provisioning/*`): buy numbers, or release unused ones from the Twilio account. |
@@ -20,19 +28,18 @@ The AI's "brain" is a placeholder: it replies with a fixed message saying it isn
 
 ## How the pieces fit together
 
-[![Architecture: the business and consumer on the phone, Twilio (Verify, Lookup, numbers, conference, ConversationRelay), this app (platform API, call routing, agent tools, state) and your platform (AI platform, dashboard)](docs/diagrams/architecture-overview.png)](docs/diagrams/architecture-interactive.html)
+[![Architecture: the business and consumer on the phone, Twilio (Verify, Lookup, numbers, conference, ConversationRelay), this app (platform API, call routing, agent tools, state) and your AI platform](docs/diagrams/architecture-overview.png)](docs/diagrams/architecture-interactive.html)
 
 **Interactive version:** [docs/diagrams/architecture-interactive.html](docs/diagrams/architecture-interactive.html) walks through onboarding a user, an outbound call, a business calling back, and bridging the user in, one step at a time: what lights up, what's sent, and what changes. Open it in a browser from your clone (GitHub only shows the HTML source).
 
 1. **Onboard:** your platform onboards the user once, and the check results are stored against an `externalCustomerId`.
 2. **Pick a caller ID:** before a call, the AI asks `/caller-id/selection`.
-   - `validate-authority` decides whether that customer is allowed. Customers who were never onboarded, or whose onboarding has expired, are denied.
+   - `validate-authority` decides whether that user is allowed. Users who were never onboarded, or whose onboarding has expired, are denied.
    - A number then comes from the right pool, and the decision is written to the audit trail.
-3. **Call:** the AI calls `place-outbound-call` with the `selectionId`. The caller ID comes from the selection, and every attempt is audited. When the business answers, `/twiml` works out which customer the call is for. The call goes into a conference and the AI joins.
+3. **Call:** the AI calls `place-outbound-call` with the `selectionId`. The caller ID comes from the selection, and every attempt is audited. When the business answers, `/twiml` works out which user the call is for. The call goes into a conference and the AI joins.
 4. **During and after the call:**
    - The AI can bridge the user into the conference.
-   - If the business calls the leased number back later, from the same number, the call reaches the same customer's agent.
-   - Unmatched calls to shared numbers hear: "You've reached an AI Agent, this is a shared number, please call back the consumer's direct number if you have it."
+   - If the business calls the leased number back later, from the same number, the call reaches the same user's agent. Unmatched calls to shared numbers hear the [shared-number message](docs/caller-id/routing.md#the-shared-number-message).
    - When the work is done, `/caller-id/release` frees the numbers.
 
 ## Quick start
@@ -66,7 +73,7 @@ Using Claude Code? The repo ships skills for setup, domain updates, call diagnos
 - [Outbound calls](docs/services/outbound-calls.md): placing calls, AMD, status callbacks
 - [Agent tools](docs/services/agent-tools.md): `bridge_primary_user`, `end_call`, `leave_call` for an LLM
 - [Onboarding](docs/onboarding/README.md): API · [checks](docs/onboarding/checks.md) · [data model](docs/onboarding/data-model.md)
-- [Caller ID](docs/caller-id/README.md): [selection](docs/caller-id/selection.md) · [on behalf of](docs/caller-id/on-behalf-of.md) · [release](docs/caller-id/release.md) · [scenarios](docs/caller-id/scenarios.md) · [routing](docs/caller-id/routing.md) · [bridge](docs/caller-id/bridge.md) · [data model](docs/caller-id/data-model.md)
+- [Caller ID](docs/caller-id/README.md) (the four scenarios): [selection](docs/caller-id/selection.md) · [on behalf of](docs/caller-id/on-behalf-of.md) · [release](docs/caller-id/release.md) · [routing](docs/caller-id/routing.md) · [bridge](docs/caller-id/bridge.md) · [data model](docs/caller-id/data-model.md)
 
 **Concepts** (the shared mechanics):
 - [Security](docs/concepts/security.md): Twilio signatures, API keys, personal data
@@ -81,6 +88,6 @@ Using Claude Code? The repo ships skills for setup, domain updates, call diagnos
 ## Demo limits
 
 - Single process: SQLite, the in-memory call cache and the lease sweeper don't share state across nodes.
-- No LLM: the agent replies with a fixed placeholder message (and can bridge the customer in on request). Replace it in `src/index.ts`.
+- No LLM: the agent replies with a fixed placeholder message (and can bridge the user in on request). Replace it in `src/index.ts`.
 - Device Intelligence isn't implemented.
-- Bridging the customer into a call needs an approved Trust Hub Business Profile. Until then Twilio's concurrency limit blocks the third leg: you hear a busy tone and the customer isn't dialled. See [Twilio approvals](docs/twilio-approvals.md#voice-concurrency-required-for-bridging).
+- Bridging the user into a call needs an approved Trust Hub Business Profile; see [Twilio approvals](docs/twilio-approvals.md#voice-concurrency-required-for-bridging).

@@ -1,8 +1,6 @@
 # Data model
 
-- Engine: SQLite through Node's built-in `node:sqlite`. The file lives at `DB_PATH` (default `./data/app.db`).
-- **Demo only:** one file per instance. Production must replace it with shared storage across nodes.
-- Schema changes: append a migration in `src/db/migrations.ts`. Never edit a shipped one.
+In the SQLite database (`DB_PATH`); see [../concepts/storage.md](../concepts/storage.md). Repository: `src/db/onboarding-users.ts`.
 
 ## `onboarding_users`
 

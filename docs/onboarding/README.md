@@ -2,7 +2,8 @@
 
 Confirms a user holds their phone number (OTP), records its line type, and optionally runs fraud checks (SIM swap, identity match). It **stores what happened**.
 
-- It does **not** decide access. Consumers read the stored record and decide later.
+- **The OTP is a possession check:** it proves the user holds the phone, not who they are. Identity match is an optional signal on top; nothing here is identity verification.
+- It does **not** decide access. Your AI platform, or the caller-ID authority policy, reads the stored record and decides later.
 - Callers: the external AI (or any backend). All routes need `Authorization: Bearer <DASHBOARD_API_KEY>`.
 - Detail: [checks.md](checks.md) · [data-model.md](data-model.md)
 
@@ -14,7 +15,7 @@ Confirms a user holds their phone number (OTP), records its line type, and optio
 | `caller-id-sim-swap` | Caller ID + SIM swap check | line type, possession, SIM swap, plus ownership (identity match) **only if `identity` is sent** | device intel (not implemented) |
 
 - **Start with `caller-id-only`.** The OTP proves the user holds the phone, which is what placing calls on their behalf needs. Nothing else is required.
-- **Identity details are optional,** even on `caller-id-sim-swap`. Leave them out unless you want an identity match signal.
+- **Identity details are optional,** even on `caller-id-sim-swap`. Leave them out unless you want the identity match signal.
 - **Old names still work:** `trial` and `full` are accepted on input and stored as `caller-id-only` / `caller-id-sim-swap`. Responses always use the new names.
 
 ## Flow
@@ -77,7 +78,7 @@ With the SIM swap tier and the optional identity match:
 
 - `200` returns the updated user. Check `user.checks.possession.status`.
 - A wrong code returns `200` with status still `pending`. Twilio Verify enforces the attempt limits.
-- `404` unknown customer.
+- `404` unknown user.
 
 ### `POST /onboarding/resend-otp`
 
@@ -98,25 +99,22 @@ With the SIM swap tier and the optional identity match:
 - **Revokes all their usable selections**, including one-way ones, so no call can be placed for them afterwards. The response lists them in `revokedSelections`.
 - **Then deletes the onboarding record.** Past selections, call attempts and events stay in the audit trail.
 - `200 { "status": "deleted", "released": [...] }`.
-- `404` unknown customer.
+- `404` unknown user.
 - `500 release_failed`: the user is **kept**, so you can retry.
 
-## Re-posting the same customer
+## Re-posting the same user
 
 - Updates the existing row. It never creates a duplicate.
 - A tier change (e.g. `caller-id-only` → `caller-id-sim-swap`) resets `expiresAt`.
 - **An expired record** is re-onboarded from scratch: `expiresAt` resets and a **new OTP is sent**, even if possession was approved before.
 - A possession check that's already `approved` is kept if the phone number is unchanged. Otherwise a new OTP is sent.
-- The same phone number under different customer IDs is allowed.
+- The same phone number under different `externalCustomerId`s is allowed.
 
 ## Personal data
 
-- `identity` is sent to Twilio and **never stored or logged**.
-- What is stored: match levels, the summary score, and the **names** of the fields supplied.
-- Logs redact `identity`, `nationalId`, `dateOfBirth` and address lines, and mask phone numbers.
+`identity` is sent to Twilio and never stored or logged; see [../concepts/security.md](../concepts/security.md#personal-data).
 
 ## Setup
 
-- `npm run provision -- --verify-brand "GTMI DEMO"` creates the Verify Service.
-- Set `TWILIO_VERIFY_SERVICE_SID` (printed by the script), `ONBOARDING_TTL_DAYS` and `DB_PATH`.
-- What Twilio must approve per check: [../twilio-approvals.md](../twilio-approvals.md)
+- `npm run setup` creates the Verify Service and sets `TWILIO_VERIFY_SERVICE_SID`. `ONBOARDING_TTL_DAYS` and `DB_PATH` are optional ([configuration.md](../configuration.md)).
+- What Twilio must approve per check: [../twilio-approvals.md](../twilio-approvals.md).

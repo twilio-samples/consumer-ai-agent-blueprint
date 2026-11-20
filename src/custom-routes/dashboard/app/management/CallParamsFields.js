@@ -54,7 +54,7 @@ const BLANK_HINT = 'Leave blank for silence: the AI waits for the other side to 
 export function CallParamsFields({ state, type }) {
   return html`
     <h3 class="section-title">ConversationRelay parameters</h3>
-    <${Field} label="Outbound welcome greeting" hint=${`What the AI says when this call connects. ${BLANK_HINT}`}>
+    <${Field} label="Outbound welcome greeting" hint=${`What the AI says when this call connects. Say it's an AI, e.g. "Hi, this is an AI assistant calling on behalf of …". ${BLANK_HINT}`}>
       <textarea rows="2" value=${state.welcomeGreeting} onInput=${(e) => state.setWelcomeGreeting(e.target.value)} placeholder="silent"></textarea>
     <//>
     ${HAS_INBOUND_GREETING.has(type) &&

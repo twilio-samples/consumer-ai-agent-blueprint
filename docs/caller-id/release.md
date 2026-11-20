@@ -1,6 +1,6 @@
 # Caller-ID release
 
-Hands the number(s) held for a customer back to their pools.
+Hands the number(s) held for a user back to their pools.
 
 - Code: `src/custom-routes/caller-id/release/index.ts` (the route) and `caller-id/.utils/release-numbers.ts` (the logic, shared with user deletion)
 
@@ -8,7 +8,7 @@ Hands the number(s) held for a customer back to their pools.
 
 | Body | Releases |
 |---|---|
-| `{ "externalCustomerId": "c1" }` | Everything the customer holds |
+| `{ "externalCustomerId": "c1" }` | Everything the user holds |
 | `{ …, "type": "business-with-proxy" }` | All their leases |
 | `{ …, "businessNumber": "+1312…" }` | The lease to that business |
 | `{ …, "leaseId": "LS…" }` | That one lease |
@@ -39,7 +39,7 @@ Hands the number(s) held for a customer back to their pools.
 
 ## Selections are revoked too
 
-A release also **revokes the customer's still-usable selections** in the same scope, so nothing can place a call on them afterwards. Revoked selections are listed in `revokedSelections`.
+A release also **revokes the user's still-usable selections** in the same scope, so nothing can place a call on them afterwards. Revoked selections are listed in `revokedSelections`.
 
 | Release | Selections revoked |
 |---|---|
@@ -50,20 +50,19 @@ A release also **revokes the customer's still-usable selections** in the same sc
 
 - The selection's audit row keeps `outcome = granted`; `revoked_at` and `revoked_reason` record when and why it ended.
 - `place-outbound-call` then refuses it with `selection_revoked:<reason>`.
-- A revoked one-way selection no longer marks its number as in use, so the number can be deactivated on the Pools tab straight away.
+- A revoked one-way selection no longer marks its number as in use, so the number can be deactivated straight away.
 
 ## Effect per scenario
 
 | Scenario | Effect |
 |---|---|
 | `business-with-proxy` | The lease becomes `released`. Callbacks from that business stop routing immediately (they hear the shared-number message), and the number is free for a new lease to that business. Calls already selected for this lease are refused (`lease_not_active`). |
-| `unique` | The number is **released from the Twilio account** and retired, so it stops being billed. `accountRemoval` is `released`, `already_absent` or `failed`; on `failed` the number stays assigned and you can retry. The customer's next `unique` request buys a new number. |
-| `business-one-way` | No number to release (numbers are never held). The customer's one-way selections are revoked, so they can't be used to call. |
-| `on-behalf-of` | The verified caller ID is **removed from the Twilio account** now (kept only if another customer still relies on the same number). `accountRemoval` in the response says which: `removed`, `kept_in_use_by_other`, `already_absent`, `not_on_account` (was still pending), or `failed` (retried by the sweeper). Earlier selections can no longer place calls. |
+| `unique` | The number is **released from the Twilio account** and retired, so it stops being billed. `accountRemoval` is `released`, `already_absent` or `failed`; on `failed` the number stays assigned and you can retry. The user's next `unique` request buys a new number. |
+| `business-one-way` | No number to release (numbers are never held). The user's one-way selections are revoked, so they can't be used to call. |
+| `on-behalf-of` | The verified caller ID is **removed from the Twilio account** now (kept only if another user still relies on the same number). `accountRemoval` in the response says which: `removed`, `kept_in_use_by_other`, `already_absent`, `not_on_account` (was still pending), or `failed` (retried by the sweeper). Earlier selections can no longer place calls. |
 
 ## Not released automatically
 
-- **Leases also end on their own** at `expires_at`. The sweeper handles that; see [scenarios.md](scenarios.md).
-- **Dedicated numbers are kept** until they're released. Linking that to onboarding expiry is in [../todo.md](../todo.md).
-- **Leased and one-way pool numbers stay on the Twilio account** after release; they go back into the pool. To remove them from the account, deactivate them on the dashboard's Pools tab or with `/provisioning/*` (see [../provisioning.md](../provisioning.md#number-pools)).
-- **Dedicated numbers and verified caller IDs are removed from the account** on release.
+- **Leases also end on their own** at `expires_at`; see [scenario 2](README.md#2-business-two-way-with-proxy-leased).
+- **Dedicated numbers are kept** until released. Linking that to onboarding expiry is in [../todo.md](../todo.md).
+- **Pool numbers stay on the Twilio account**: release only returns them to the pool. To remove them from the account, deactivate them ([provisioning.md](../provisioning.md#number-pools)).

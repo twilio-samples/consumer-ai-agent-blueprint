@@ -38,9 +38,27 @@ const LEGACY_TIERS = { trial: 'caller-id-only', full: 'caller-id-sim-swap' };
 export const tierValue = (tier) => LEGACY_TIERS[tier] ?? tier;
 export const tierLabel = (tier) => TIERS[tierValue(tier)]?.label ?? tier;
 
+/**
+ * Turn what someone typed into E.164: strip spaces, dashes, dots and brackets;
+ * 10 digits -> +1 (US/CA); 11 digits starting with 1 -> +. Returns '' if it
+ * still isn't E.164. The API stays strict; this is only input forgiveness.
+ */
+export function toE164(raw) {
+  const s = String(raw ?? '').trim().replace(/[\s().-]/g, '');
+  const e164 = s.startsWith('+') ? s : /^\d{10}$/.test(s) ? `+1${s}` : /^1\d{10}$/.test(s) ? `+${s}` : s;
+  return /^\+[1-9]\d{6,14}$/.test(e164) ? e164 : '';
+}
+
+/** Hint under a phone field: what will be sent, or why it isn't valid yet. */
+export const phoneHint = (raw, fallback) => {
+  if (!String(raw ?? '').trim()) return fallback;
+  const e164 = toE164(raw);
+  return e164 ? (e164 === String(raw).trim() ? fallback : `Will be sent as ${e164}`) : 'Not a valid number yet (e.g. +13125550123 or 312 555 0123)';
+};
+
 export const SCENARIOS = {
   'on-behalf-of': { n: 1, label: "On behalf of (user's own number)" },
-  'business-with-proxy': { n: 2, label: 'Business with proxy (leased)' },
+  'business-with-proxy': { n: 2, label: 'Business two-way with proxy (leased)' },
   'business-one-way': { n: 3, label: 'Business one-way (shared)' },
   unique: { n: 4, label: 'Unique (dedicated)' },
 };

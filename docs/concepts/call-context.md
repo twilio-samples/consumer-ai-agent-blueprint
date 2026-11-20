@@ -7,14 +7,14 @@ How per-call data gets from the first webhook to the AI's `onMessageReady`.
 
 ## The problem
 
-- **The data starts on the customer leg.** It comes from `/twiml` query params, the numbers dialled and the `selectionId`.
+- **The data starts on the business leg** (the first leg, label `customer`). It comes from `/twiml` query params, the numbers dialled and the `selectionId`.
 - **The AI runs on a different call leg**, with a different CallSid.
 - **TAC keys the AI session** by that AI leg's CallSid.
 - So the data has to travel between legs.
 
 ## The solution
 
-1. `/twiml` stores a `CallContext`, keyed by the **customer leg's CallSid**. That CallSid is also the conference name.
+1. `/twiml` stores a `CallContext`, keyed by the **business leg's CallSid**. That CallSid is also the conference name.
 2. The AI participant is added with `?conferenceName=…`. ConversationRelay gets `<Parameter name="conferenceName">`.
 3. On the WebSocket `setup` message, `session-context.ts` loads the context from the cache.
 4. When TAC creates the session, the context is copied to `session.metadata.callContext`.
@@ -34,7 +34,7 @@ tac.onMessageReady(async ({ message, session }) => {
 
 | Field | Set by | Meaning |
 |---|---|---|
-| `conferenceName` | `/twiml` | Customer leg CallSid |
+| `conferenceName` | `/twiml` | The business leg's CallSid |
 | `params` | `/twiml` | Every query param (opaque `Record<string, string>`) |
 | `direction` | `/twiml` | `inbound` \| `outbound` |
 | `externalPhoneNumber` | `/twiml` | The other party: `From` inbound, `To` outbound |

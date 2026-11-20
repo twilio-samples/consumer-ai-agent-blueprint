@@ -27,7 +27,7 @@ Skills in `.claude/skills/`: `setup`, `update-domain`, `diagnose-call`, `reconci
 - Storage: SQLite (`node:sqlite`), **append-only migrations** in `src/db/migrations.ts` (never edit a shipped one). Per-call state in `src/cache/call-context-cache.ts`. Call lifecycle events via `recordEvent()` in `src/db/events.ts` (never throws).
 - Dashboard: `src/custom-routes/dashboard/app/` - plain ES modules + htm, React from a CDN, no build. New files must be added to the allow-list in `dashboard/page.ts`.
 - Scripts: `src/scripts/`, shared helpers in `src/scripts/.utils/` (prompts, `.env` merge, Twilio resources, webhooks, checks).
-- Docs: `README.md` (overview) and `docs/` (one topic per file). Keep them in step with code changes.
+- Docs: `README.md` (overview) and `docs/` (one topic per file). Keep them in step with code changes. Use the README's terms: **user** (the consumer, `externalCustomerId`), **business** (its leg is labelled `customer`), **AI platform**. State each fact once and link to it rather than repeating it.
 - Architecture diagram: `docs/diagrams/architecture-interactive.html` is the source (layout in `NODES`/`EDGES`, walk-throughs in `FLOWS`). `docs/diagrams/architecture-overview.png` is a 2x screenshot of its `#diagram` element opened with `#static`; regenerate it after changing the layout.
 
 ## Safety

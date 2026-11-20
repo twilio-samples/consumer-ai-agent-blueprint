@@ -8,27 +8,28 @@ An operator UI at **`/dashboard`** for running the whole flow without curl: onbo
 
 ## What's on it
 
+It opens on the **Guide** tab. Summary tiles sit above every tab.
+
 ### Tiles
 
 | Tile | Shows |
 |---|---|
-| Registered users | Total; Caller ID only / + SIM swap / expired / OTP approved |
+| Verified caller IDs | Verified now; pending verification |
 | Leased pool | Free numbers / total, numbers leased, active leases |
-| Peak concurrent leases (24h) | Highest number of simultaneous leases vs pool size: "how close to maxing out". Turns amber at 80%. |
 | One-way pool | Total; numbers used in the last 24h |
 | Dedicated numbers | Numbers currently bought for users |
-| Verified caller IDs | Verified now; pending verification |
+| Registered users | Total; Caller ID only / + SIM swap / expired / OTP approved |
+| Peak concurrent leases (24h) | Highest number of simultaneous leases vs pool size: "how close to maxing out". Turns amber at 80%. A leased number holds one lease *per business*, so the pool can serve more leases than it has numbers; the number count is a simple ceiling |
 | Active calls | Calls in progress right now (green when > 0) |
 | Calls (24h) | Outbound placed, inbound, rejected, shared-number messages |
-
-- **Capacity:** a leased number can hold one lease *per business*, so the pool can serve more leases than it has numbers. The peak tile compares against the number count as a simple ceiling.
 
 ### Guide tab
 
 Infographics of the flows:
 - **Outbound:** onboard user → select caller ID → make call.
-- **Inbound, one per scenario except 1:**
-  - **2 · Leased:** the call forks on whether there's an active lease. A match goes to a conference with the agent; no match plays the shared-number notice.
+- **Callbacks, one per scenario:**
+  - **1 · On behalf of:** goes straight to the user's own phone; Twilio isn't involved.
+  - **2 · Leased:** forks on whether there's an active lease. A match goes to a conference with the agent; no match plays the shared-number notice.
   - **3 · One-way:** always the shared-number notice.
   - **4 · Dedicated:** always a conference with the agent.
 
@@ -43,25 +44,35 @@ Two sub-tabs: **Users** and **Pools**.
 | Onboard a user | **+ Onboard user** | `POST /onboarding/new-user`, then opens Verify |
 | Enter / resend the OTP | **Verify** (only while OTP isn't approved) | `POST /onboarding/verify-otp`, `/resend-otp` |
 | Make a call | **Call** → pick scenario → fields for that scenario | `POST /caller-id/selection` then `POST /functions/place-outbound-call` |
+| Call again | Expand the row → **Call again** on a selection | `PATCH /caller-id/selection/:id/greetings` (if edited), then `POST /functions/place-outbound-call` |
 | Update a user | **Edit** (prefilled) | `POST /onboarding/new-user` |
 | Release a number | Expand the row → **Release** | `POST /caller-id/release` |
 | Delete a user | **Delete** | `DELETE /onboarding/users/:id` |
 
-- **Rows expand** to show the remaining check details, plus sub-rows for everything the user currently holds (leases, dedicated number, verified caller ID) and their still-usable caller-ID selections. A selection's **Expires** is when it can no longer place calls (`CALLER_ID_SELECTION_MAX_AGE_SECONDS` after it was made). Each selection has a **Call again** button: it places another call on that selection (same caller ID, same business) via `POST /functions/place-outbound-call`, without making a new selection. The selection's outbound and inbound greetings are loaded for you to edit; changes are saved back to the selection (and the inbound one to its lease or dedicated number) before the call is placed. Other parameters aren't stored, so set them again if you need them. The server still checks the selection, so an expired selection or a released lease returns an error instead of calling.
-- **Twilio error codes** returned by the onboarding checks (OTP, identity match, SIM swap) show as red `error NNNNN` badges. Hover over one for what it means and a link to Twilio's error page. The meanings live in `app/lib/twilio-errors.js`; add a code there if a new one turns up.
+- **Onboarding** defaults to **Caller ID only** (OTP + line type). The identity match fields only appear for the SIM swap tier, collapsed, and are optional.
+- **Phone numbers** can be typed loosely: `(312) 555-0123` or `312-555-0123` is fine for US numbers. The field shows the E.164 number that will be sent.
+- **Onboarding an existing ID** shows a warning, because it **updates** that user: a tier change or an expired record resets the expiry, and an approved OTP is kept only if the phone number is unchanged and the record hasn't expired.
+- **Rows expand** to show the remaining check details, everything the user holds (leases, dedicated number, verified caller ID), and their still-usable selections. A selection's **Expires** is when it can no longer place calls (`CALLER_ID_SELECTION_MAX_AGE_SECONDS` after it was made).
+- **Call again** reuses the selection (same caller ID, same business) and loads its stored greetings to edit. Other parameters aren't stored, so set them again if you need them. The server still checks the selection, so an expired selection or a released lease returns an error.
+- **Twilio error codes** from the onboarding checks show as red `error NNNNN` badges. Hover for the meaning and a link to Twilio's error page. The meanings live in `app/lib/twilio-errors.js`; add new codes there.
 - **Calls are disabled** for users whose onboarding has expired; re-onboard them first.
-- **Existing IDs:** onboarding one that already exists shows a warning, because it **updates** that user:
-  - a tier change or an expired record resets the expiry
-  - an approved OTP is kept only if the phone number is unchanged and the record hasn't expired
 
-#### Make-call fields per scenario
+**Make-call fields:**
 
 | Scenario | Fields |
 |---|---|
 | 1 · On behalf of | Business phone number |
-| 2 · Business with proxy | Business phone number, lease length, purpose |
+| 2 · Business two-way with proxy | Business phone number, lease length, purpose |
 | 3 · Business one-way | Business phone number |
 | 4 · Unique | Business phone number |
+
+Plus, for every scenario:
+- **Outbound welcome greeting:** what the AI says when the call connects. Starts blank, and **blank means silent**: the AI waits for the other side to speak, which suits a queue or IVR that answers first.
+- **Inbound welcome greeting** (scenarios 2 and 4): what the AI says when the business calls back. Pre-filled with "Hello, you've reached an AI Agent acting on behalf of a consumer, how can I help you?" (a dashboard default only; API callers that don't send one get TAC's default).
+- **Other parameters:** `key=value` lines passed to the call context, e.g. `language=es-ES`.
+- How greetings are stored and which one wins: [caller-id/selection.md](caller-id/selection.md#welcome-greetings).
+
+**Scenario 1, first time:** the modal shows the verification code and waits. Answer Twilio's call, enter the code, then press **I've completed the call — continue**.
 
 #### Pools
 
@@ -75,14 +86,7 @@ The leased pool and the one-way pool, side by side.
 - **Numbers in use can't be ticked.** They show **in use** and why (e.g. "1 active lease", "on a call", "1 usable selection"). The server checks again before releasing anything.
 - **Deactivate** releases the number from your Twilio account, so billing stops. It can't be undone.
 - Dedicated numbers (scenario 4) aren't pooled: release them from a user in **Users**.
-- See [provisioning.md](provisioning.md#api-provisioning) for the API.
-
-- **Every scenario also has:**
-  - **Outbound welcome greeting:** what the AI says when this call connects
-  - **Inbound welcome greeting** (scenarios 2 and 4 only): what the AI says when the business calls this number back. Pre-filled with "Hello, you've reached an AI Agent acting on behalf of a consumer, how can I help you?" (dashboard only; API callers that don't send one get TAC's default)
-  - The outbound one starts blank, and **blank means silent**: the AI waits for the other side to speak first. That's useful when a queue or IVR answers before a person does. Blank is sent as `""`, which overrides TAC's default greeting. Both are stored on the selection; see [caller-id/selection.md](caller-id/selection.md#welcome-greetings)
-  - **Other parameters:** `key=value` lines passed to the call context, e.g. `language=es-ES`
-- **Scenario 1, first time:** the modal shows the verification code and waits. Answer Twilio's call, enter the code, then press **I've completed the call — continue**.
+- API details: [provisioning.md](provisioning.md#number-pools).
 
 ### Audit tab
 
@@ -92,7 +96,7 @@ The leased pool and the one-way pool, side by side.
 | Active leases | `leases` | Who holds which leased number, for which business, until when; **Release** button |
 | Caller-ID selections | `caller_id_selections` | Every decision: granted, denied, error, pending verification, released. Click a row for the authority details. |
 | Outbound attempts | `outbound_call_attempts` | Every place-call: placed, rejected or error, and its latest call status |
-| Events | `events` | The lifecycle log. Filter by type, customer or conference. Click a call ID to see that call's timeline. |
+| Events | `events` | The lifecycle log. Filter by type, user or conference. Click a call ID to see that call's timeline. |
 
 ## How it's built
 
@@ -126,4 +130,4 @@ src/custom-routes/dashboard/
 
 - **Needs internet access** in the browser, to load React from the CDN.
 - **Single process:** like the rest of the demo, the numbers come from the local SQLite database.
-- **Active calls** are derived from events. A call whose `conference-end` webhook never arrived (e.g. the server was killed mid-call) would stay "active" for up to 4 hours. The server checks these against Twilio at startup and closes the finished ones; `npm run reconcile` does the same on demand.
+- **Active calls** are derived from events. A call whose `conference-end` webhook never arrived (e.g. the server was killed mid-call) stays "active" for up to 4 hours, unless reconciled: the server checks these against Twilio at startup, and `npm run reconcile` does it on demand.

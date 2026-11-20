@@ -13,7 +13,7 @@ import { AddPoolNumbersModal } from './AddPoolNumbersModal.js';
 import { PoolList } from './PoolList.js';
 
 export const POOLS = {
-  leased: { label: 'Leased pool', scenario: 'Scenario 2 · business with proxy', key: 'leased' },
+  leased: { label: 'Leased pool', scenario: 'Scenario 2 · business two-way with proxy', key: 'leased' },
   'one-way': { label: 'One-way pool', scenario: 'Scenario 3 · business one-way', key: 'oneWay' },
 };
 

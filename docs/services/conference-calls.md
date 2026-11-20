@@ -2,30 +2,31 @@
 
 Every call, inbound or outbound, runs inside a **conference**. The AI joins as a second participant.
 
-- **Why:** the customer's leg stays free for later orchestration (bridging the user in, transfers, supervisors) without dropping the AI.
+- **Why:** the business leg stays free for later orchestration (bridging the user in, transfers, supervisors) without dropping the AI.
 - **Code:** `src/custom-routes/conference/`
 
 ## Call flow
 
 ```
-Customer ─► POST /twiml?welcomeGreeting=…              twiml.ts         customer leg (CallSid = CA_cust)
+Business ─► POST /twiml?welcomeGreeting=…             twiml.ts         business leg (CallSid = CA_biz)
               ├─ outbound + AMD says machine → answering-machine handler (no conference)
               ├─ resolve the route (number-routing.ts) → shared-number message, or continue
-              ├─ cache the call context under CA_cust
-              └─ <Dial><Conference>CA_cust</Conference></Dial>
+              ├─ cache the call context under CA_biz
+              └─ <Dial><Conference>CA_biz</Conference></Dial>
 Twilio   ─► POST /conference/status   participant-join (customer)   status.ts
-              └─ participants.create(to = app:AP…?conferenceName=CA_cust)   agent-participant.ts
-Twilio   ─► POST /conference/agent-twiml?conferenceName=CA_cust     agent-twiml.ts   AI leg (CallSid = CA_ai)
+              └─ participants.create(to = app:AP…?conferenceName=CA_biz)   agent-participant.ts
+Twilio   ─► POST /conference/agent-twiml?conferenceName=CA_biz      agent-twiml.ts   AI leg (CallSid = CA_ai)
               └─ TAC builds <Connect><ConversationRelay welcomeGreeting=…>
-                     <Parameter name="conferenceName" value="CA_cust"/>
+                     <Parameter name="conferenceName" value="CA_biz"/>
 Twilio   ═► WS /ws (TAC)   setup.customParameters.conferenceName     session-context.ts
               └─ cache lookup → session.metadata.callContext
+Twilio   ─► POST /conference/agent-relay-ended   (only if the AI ends its session) → <Hangup/>
 Twilio   ─► POST /conference/status   conference-end → cache evicted
 ```
 
 ## Key ideas
 
-- **Conference name = the customer leg's CallSid.** Every later step looks the call up by it.
+- **Conference name = the business leg's CallSid.** Every later step looks the call up by it.
 - **The AI leg has its own CallSid**, and TAC uses it as the `conversationId`. So the conference name is carried across explicitly:
   1. in the participant `to` (`app:AP…?conferenceName=…`)
   2. as a ConversationRelay `<Parameter>`
@@ -37,19 +38,22 @@ Twilio   ─► POST /conference/status   conference-end → cache evicted
 | Route | Called by | Does |
 |---|---|---|
 | `POST /twiml` | Twilio (the number's Voice URL, or the outbound `url`) | Routes the call, caches its context, returns conference TwiML |
-| `POST /conference/status` | Twilio (conference `statusCallback`) | Adds the AI on customer join, retries on failure, evicts the cache on end |
+| `POST /conference/status` | Twilio (conference `statusCallback`) | Adds the AI when the business joins, retries on failure, evicts the cache on end |
 | `POST /conference/agent-twiml` | Twilio (the TwiML App's Voice URL) | Returns ConversationRelay TwiML for the AI leg |
+| `POST /conference/agent-relay-ended` | Twilio (the AI leg's `<Connect action>`) | Hangs up the AI leg silently when its session ends ([why](agent-tools.md#how-the-ai-leaves-a-graceful-conversationrelay-end)) |
 
-All three are Twilio webhooks with signature validation; see [../concepts/security.md](../concepts/security.md).
+All of these are Twilio webhooks with signature validation; see [../concepts/security.md](../concepts/security.md).
 
 - **TAC's own `/twiml` route** is moved to `/tac/twiml` (unused) so ours can own `/twiml`.
 - **Still served by TAC:** `/ws`, `/conversation-relay-callback`, `/twilio/call-events/*`.
-- **The AI leg's `<Connect action>` is ours**, `/conference/agent-relay-ended`, not TAC's `/conversation-relay-callback`. TAC's replies with plain-text `OK`, which Twilio would speak when the session ends; ours forwards to TAC and replies with silent `<Hangup/>`.
 
-## Conference settings (customer leg)
+## Who ends the call
 
-- `endConferenceOnExit: true`: the customer hanging up ends the call for everyone.
-- `startConferenceOnEnter: true`, `beep: false`.
+Every leg joins with `endConferenceOnExit: true`: the business (label `customer`), the AI (`ai-agent`) and a bridged user (`primary-user`). Whoever hangs up, the call ends for everyone. The one exception is the [`leave_call`](agent-tools.md#leave_call) tool, which switches the AI's own flag off before it drops off.
+
+## Conference settings (business leg)
+
+- `endConferenceOnExit: true`, `startConferenceOnEnter: true`, `beep: false`.
 - `waitUrl: ''`: silence, because the AI joins within seconds.
 - `statusCallbackEvent: start end join leave`.
 - `participantLabel: customer`.
@@ -61,10 +65,10 @@ All three are Twilio webhooks with signature validation; see [../concepts/securi
   - `from`: `TWILIO_PHONE_NUMBER`
   - `to`: `app:<TWILIO_TWIML_APP_SID>?conferenceName=…`
   - `label`: `ai-agent`
-  - `earlyMedia: true`, `endConferenceOnExit: true`: the AI hanging up ends the call (the `leave_call` tool switches this off first; see [agent-tools.md](agent-tools.md))
+  - `earlyMedia: true`, `endConferenceOnExit: true`
 - **On failure:** when the participant create call throws, or a `participant-leave` with `participant_add_failed` arrives:
   - **Retry once** (`MAX_AGENT_ATTEMPTS = 2` in total).
-  - **Then give up:** redirect the customer's leg to "Sorry, we're unable to connect you right now…" and hang up.
+  - **Then give up:** redirect the business leg to "Sorry, we're unable to connect you right now…" and hang up.
 - The attempt count is stored in the call context, so a late duplicate failure event can't trigger more retries.
 
 ## Query parameters → ConversationRelay
@@ -79,8 +83,7 @@ All three are Twilio webhooks with signature validation; see [../concepts/securi
   - `conferenceName`: dropped if supplied.
   - `selectionId`: passed through, but validated before use; see [../caller-id/routing.md](../caller-id/routing.md).
 - **Everything else** passes through untouched to `callContext.params`.
-- **Blank values** are skipped, **except `welcomeGreeting`**: `welcomeGreeting=` (empty) overrides TAC's default greeting with silence, so the AI waits for the other side to speak.
-- **Stored greetings:** if a call has no `welcomeGreeting` param, `/twiml` uses the one stored for it: the selection's outbound greeting, or the lease's or dedicated number's inbound greeting. See [../caller-id/selection.md](../caller-id/selection.md#welcome-greetings).
+- **Blank values** are skipped, **except `welcomeGreeting`**: empty means silent. With no `welcomeGreeting` param, `/twiml` uses the greeting stored for the call. See [welcome greetings](../caller-id/selection.md#welcome-greetings).
 - **Code:** `conference/.utils/call-params.ts`
 
 ## Answering machines (outbound only)
@@ -92,5 +95,5 @@ All three are Twilio webhooks with signature validation; see [../concepts/securi
 
 ## Inbound numbers
 
-- **Main number (`TWILIO_PHONE_NUMBER`):** default agent, no customer binding.
+- **Main number (`TWILIO_PHONE_NUMBER`):** default agent, no user binding.
 - **Pool and dedicated numbers:** routed by `number-routing.ts`; see [../caller-id/routing.md](../caller-id/routing.md).

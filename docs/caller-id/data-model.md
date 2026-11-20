@@ -1,7 +1,6 @@
 # Data model (migrations 2–5)
 
-- Same SQLite database as onboarding (`DB_PATH`). Demo only.
-- Repository: `src/db/caller-id-inventory.ts`
+In the SQLite database (`DB_PATH`); see [../concepts/storage.md](../concepts/storage.md). Repository: `src/db/caller-id-inventory.ts`.
 
 ## `leased_pool_numbers` (scenario 2)
 
@@ -24,7 +23,7 @@
 | `purpose` | Free text from the AI |
 | `context` | JSON: `lastOutboundAt`, `lastInboundAt`, `lastBridgeAt` |
 | `leased_at`, `expires_at`, `ended_at`, `last_call_at` | ISO-8601 |
-| `inbound_greeting` | Spoken on callbacks (migration 7). NULL = TAC default, `''` = silent |
+| `inbound_greeting` | Spoken on callbacks (migration 7). NULL = TAC default, `''` = silent ([greetings](selection.md#welcome-greetings)) |
 
 - **Unique index:** at most one active lease per (`pool_number`, `business_number`). This pair is the callback route.
 
@@ -42,8 +41,8 @@
 | Column | Notes |
 |---|---|
 | `phone_number` PK | |
-| `status` | `assigned` (bought for a customer) \| `retired` (released from Twilio). `reserved` is no longer used. |
-| `external_customer_id` | UNIQUE; cleared when retired, so the customer can be given a new number |
+| `status` | `assigned` (bought for a user) \| `retired` (released from Twilio). `reserved` is no longer used. |
+| `external_customer_id` | UNIQUE; cleared when retired, so the user can be given a new number |
 | `assigned_at` | |
 | `inbound_greeting` | Spoken on calls to this number (migration 7). NULL = TAC default, `''` = silent |
 

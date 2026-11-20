@@ -17,7 +17,7 @@ Two stores, both single-process and **demo only**.
   - `db/onboarding-users.ts`
   - `db/caller-id-inventory.ts`, which holds `leasedPool`, `oneWayPool`, `dedicatedNumbers`, `selections`, `callAttempts` and `verifiedCallerIds`
 - **Transactions:** lease allocation and lease release each run in a single `BEGIN IMMEDIATE` transaction.
-- **Dedicated numbers:** simultaneous purchases for the same customer are de-duplicated in memory. The UNIQUE `external_customer_id` is the database backstop: a losing purchase is released back to Twilio.
+- **Dedicated numbers:** simultaneous purchases for the same user are de-duplicated in memory. The UNIQUE `external_customer_id` is the database backstop: a losing purchase is released back to Twilio.
 
 ## Migrations
 
@@ -54,20 +54,21 @@ An append-only record of what happened on each call. Code: `src/db/events.ts`.
 | `type` | See the table below |
 | `occurred_at` | ISO-8601 UTC |
 | `call_sid` | The call the event is about |
-| `conference_name` | The customer-leg CallSid; groups one call's events into a timeline |
+| `conference_name` | The business leg's CallSid; groups one call's events into a timeline |
 | `external_customer_id`, `direction`, `from_number`, `to_number`, `lease_id`, `selection_id` | Context, when known |
 | `data` | JSON, event-specific (status, reason, label…) |
 
 | Type | Recorded when |
 |---|---|
-| `call.received` | `/twiml` answers a customer leg (inbound or outbound). This is the **inbound call timestamp**. |
+| `call.received` | `/twiml` answers the business leg (inbound or outbound). This is the **inbound call timestamp**. |
 | `call.static_message` | The shared-number message played |
 | `call.answering_machine` | Outbound AMD detected a machine |
 | `call.status` | Each outbound status callback, so the full status history is kept (not just the latest) |
 | `conference.started` / `participant_joined` / `participant_left` / `ended` | Conference status callbacks |
 | `agent.add_attempted` / `agent.add_failed` / `agent.gave_up` | Adding the AI participant |
 | `agent.connected` | The AI leg requested its TwiML |
-| `bridge.requested` | The primary user was bridged in |
+| `bridge.requested` / `bridge.failed` | The primary user was dialled in / couldn't be reached (busy, no answer, failed) |
+| `agent.ended_call` / `agent.left_call` | The `end_call` / `leave_call` tool ran |
 | `verification.result` | The on-behalf-of verification call finished |
 
 - **`recordEvent()` never throws:** a logging failure can't break a call.

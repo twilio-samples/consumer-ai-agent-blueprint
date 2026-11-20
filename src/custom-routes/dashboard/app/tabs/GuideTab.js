@@ -79,7 +79,7 @@ export function GuideTab() {
         />
         <div class="scenario-legend">
           <div><strong>1 · On behalf of</strong> — the user's own number (verified on the account)</div>
-          <div><strong>2 · Business with proxy</strong> — a number leased to this user for this business</div>
+          <div><strong>2 · Business two-way with proxy</strong> — a number leased to this user for this business</div>
           <div><strong>3 · Business one-way</strong> — a shared number, never reserved</div>
           <div><strong>4 · Unique</strong> — the user's own dedicated number</div>
         </div>

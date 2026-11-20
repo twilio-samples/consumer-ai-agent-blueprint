@@ -17,8 +17,8 @@
 - **Dedicated numbers**: release automatically when onboarding expires; cap how many a single account can buy.
 - **Callback handling**: replace the shared-number message with voicemail and transcription, a human concierge, or in-app delivery.
 - **Single-use selections**: optionally limit a selection to one call (today it can place several, each audited).
-- **Unmatched lease callbacks**: handle a business calling back from a different caller ID (extra business numbers per lease, a lease-picker fallback, or voicemail to the customer).
-- **Callback continuity**: use Conversation Memory directly (profile keyed by lease or customer and business) instead of `leases.purpose` and `context`.
+- **Unmatched lease callbacks**: handle a business calling back from a different caller ID (extra business numbers per lease, a lease-picker fallback, or voicemail to the user).
+- **Callback continuity**: use Conversation Memory directly (profile keyed by lease or user and business) instead of `leases.purpose` and `context`.
 - **Agent tools**: register `createAgentTools()` with an LLM once one is wired in, then delete the DEMO stand-ins: the bridge phrase match in `src/index.ts` (and `src/agent/bridge-intent.ts`), and the `leave_call` trigger in `conference/status.ts`.
 - **Destination vetting** (from the PDF):
   - confirm the number belongs to a business, using line type
@@ -30,11 +30,11 @@
 - **Number trust**: SHAKEN/STIR registration, Voice Integrity, CNAM branding of leased numbers, Voice Reputation monitoring.
 - **Scale**: size calls per second (default 1 per account; calls queue for up to 24 hours) and watch `queue_time`.
 
-## Consumers / access decisions
+## Access decisions
 
 - A callback that decides whether a user has "suitably passed", based on the stored outcome.
 - A "verified name required before sensitive calls" rule (doctors, banks), possibly using the Identity Match name levels.
-- Gate `place-outbound-call` and inbound `/twiml` on onboarding status.
+- Gate inbound callbacks (leased and dedicated numbers) on onboarding status. Outbound calls are already gated: selection denies expired users, and place-outbound-call refuses deleted ones.
 
 ## Fraud and abuse
 

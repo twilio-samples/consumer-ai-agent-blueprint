@@ -10,7 +10,7 @@
 import { useState } from 'react';
 import { Modal } from '../components/Modal.js';
 import { api } from '../lib/api.js';
-import { SCENARIOS, errorText, scenarioLabel } from '../lib/format.js';
+import { SCENARIOS, errorText, phoneHint, scenarioLabel, toE164 } from '../lib/format.js';
 import { Badge, Button, Field, Notice, html } from '../lib/ui.js';
 import { CallParamsFields, useCallParams } from './CallParamsFields.js';
 
@@ -43,7 +43,8 @@ export function MakeCallModal({ user, onClose, onDone, initialType }) {
   const [error, setError] = useState(null);
 
   const fields = SCENARIO_FIELDS[type];
-  const validTo = /^\+[1-9]\d{6,14}$/.test(to.trim());
+  const dest = toE164(to);
+  const validTo = !!dest;
 
   async function selectAndCall() {
     setError(null);
@@ -52,7 +53,7 @@ export function MakeCallModal({ user, onClose, onDone, initialType }) {
       const sel = await api.selectCallerId({
         type,
         externalCustomerId: user.externalCustomerId,
-        destination: to.trim(),
+        destination: dest,
         ...(fields.lease && { leaseTtlSeconds: Number(leaseTtlSeconds) }),
         ...(fields.lease && purpose.trim() && { purpose: purpose.trim() }),
         ...callParams.greetings(type),
@@ -65,7 +66,7 @@ export function MakeCallModal({ user, onClose, onDone, initialType }) {
       }
       const call = await api.placeCall({
         selectionId: sel.data.selectionId,
-        to: to.trim(),
+        to: dest,
         params: callParams.params(),
       });
       setResult({ selection: sel.data, call: call.data });
@@ -92,7 +93,7 @@ export function MakeCallModal({ user, onClose, onDone, initialType }) {
     <${Modal} title=${`Make a call for ${user.externalCustomerId}`} onClose=${onClose} footer=${footer} wide>
       ${step === 'done'
         ? html`<${Notice} tone="good">
-              Call placed from <strong>${result.call.from}</strong> to <strong>${to}</strong>.
+              Call placed from <strong>${result.call.from}</strong> to <strong>${dest}</strong>.
             <//>
             <dl class="kv">
               <dt>Scenario</dt><dd>${scenarioLabel(type)}</dd>
@@ -104,13 +105,15 @@ export function MakeCallModal({ user, onClose, onDone, initialType }) {
             <p class="muted small">When the business answers, the AI joins. Watch the Audit tab for the call's events.</p>`
         : step === 'verifying'
           ? html`<${Notice} tone="warn">
-                <strong>Verification needed.</strong> Twilio is calling <strong>${pending.phoneNumber}</strong> from
-                +1 415-723-4000. Answer it and enter this code on the keypad:
+                <strong>One-time verification.</strong> To show the user's own number as the caller ID, Twilio has to
+                confirm they own it. Twilio is calling <strong>${pending.phoneNumber}</strong> from +1 415-723-4000:
+                answer it and enter this code on the keypad.
               <//>
               <div class="big-code">${pending.validationCode}</div>
               <p class="muted small">
-                When the call has finished, press continue. If you get this screen again with a new code, the earlier
-                attempt didn't complete.
+                When the call has finished, press continue. After this, calls skip this step until the verification
+                expires (30 days by default). If you get this screen again with a new code, the earlier attempt didn't
+                complete.
               </p>`
           : html`
               <div class="scenario-picker" role="radiogroup">
@@ -129,7 +132,7 @@ export function MakeCallModal({ user, onClose, onDone, initialType }) {
               <p class="muted small">${fields.note}</p>
 
               <div class="form-grid">
-                <${Field} label="Business phone number" hint="E.164. The number the AI will call.">
+                <${Field} label="Business phone number" hint=${phoneHint(to, 'The number the AI will call (US numbers can skip the +1)')}>
                   <input value=${to} onInput=${(e) => setTo(e.target.value)} placeholder="+1…" autofocus />
                 <//>
                 ${fields.lease &&

@@ -31,7 +31,7 @@ Two kinds of caller, two kinds of auth, both **declared per route** and attached
   - `place-outbound-call`
   - `/onboarding/*`
   - `/caller-id/*` (including `PATCH /caller-id/selection/:id/greetings`)
-  - `bridge-primary-user`
+  - `bridge-primary-user`, `end-call`, `leave-call`
   - `/provisioning/*` (buys and releases numbers, so it spends money: keep the key to operators)
   - `/dashboard/api/*`
 - **The dashboard page itself** (`/dashboard`, `/dashboard/app/*`) is public but holds no data. It asks for the key and keeps it in `sessionStorage` for that tab. Its files are served from an explicit allow-list, so there's no path traversal.
@@ -44,18 +44,15 @@ Two kinds of caller, two kinds of auth, both **declared per route** and attached
 
 - **Identity inputs** (name, address, national ID, date of birth) are sent to Twilio Lookup and **never stored or logged**.
 - **Stored instead:** match levels, the summary score, and the names of the fields supplied.
-- **Logs:**
-  - phone numbers and emails are masked (`+1***1234`)
-  - credentials and identity fields are redacted
-  - see [logging.md](logging.md)
 - **OTP codes** are never logged.
+- **Logs** mask phone numbers and redact credentials and identity fields; see [logging.md](logging.md#personal-data-protection).
 
 ## Abuse controls already in place
 
 - **Caller ID:**
-  - the default `validate-authority` policy denies customers who were never onboarded, or whose onboarding has expired
+  - the default `validate-authority` policy denies users who were never onboarded, or whose onboarding has expired
   - on-behalf-of needs possession approved **and** the number verified on the account; it's time-limited and re-checked at call time
-  - dedicated numbers cost money per customer, and the same authority policy gates who can trigger a purchase
+  - dedicated numbers cost money per user, and the same authority policy gates who can trigger a purchase
   - every grant, denial and release is audited
 - **Bridge:** never dials a number supplied in the request; it's always the onboarded number.
 - **Outbound calls:**

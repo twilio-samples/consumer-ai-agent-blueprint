@@ -12,11 +12,11 @@ Until a package is approved, its check is stored as `unavailable` with the Twili
 
 ## Voice concurrency: required for bridging
 
-**Bridging the customer into a call needs an approved Trust Hub Business Profile.**
+**Bridging the user into a call needs an approved Trust Hub Business Profile.**
 
 - Until a Business **Primary Customer Profile** is approved in Trust Hub, Twilio limits the account's concurrent calls.
-- A bridged call needs **three legs at once**: the business, the AI agent and the customer. That exceeds the limit.
-- **Without the profile:** the customer is never dialled. Twilio rejects their leg with **10004** (call concurrency limit exceeded), and the business hears a busy tone. The agent then apologises that it couldn't connect them.
+- A bridged call needs **three legs at once**: the business, the AI agent and the user. That exceeds the limit.
+- **Without the profile:** the user is never dialled. Twilio rejects their leg with **10004** (call concurrency limit exceeded), and the business hears a busy tone. The agent then apologises that it couldn't connect them.
 - **With an approved profile:** the limit is relaxed automatically, and bridging works with no code or config change.
 - Everything else (two-leg calls: business + AI) works without it.
 - Need more capacity than the approved profile gives? Contact Twilio Support or your account team.

@@ -29,15 +29,11 @@ curl -X POST https://<domain>/functions/leave-call -H "Authorization: Bearer $DA
   -H 'content-type: application/json' -d '{"conferenceName":"CA…"}'
 ```
 
-`conferenceName` is the business leg's CallSid; the dashboard's Audit → Active calls shows it.
-
-## Who ends the call
-
-Every leg joins with `endConferenceOnExit: true`: the business (`customer`), the AI (`ai-agent`) and a bridged consumer (`primary-user`). Whoever hangs up, the call ends for everyone. `leave_call` is the one exception: it switches the AI's own flag off first.
+`conferenceName` is the business leg's CallSid (`callSid` from place-outbound-call); the dashboard's Audit → Active calls shows it.
 
 ## How the AI leaves: a graceful ConversationRelay `end`
 
-Neither tool hangs up the AI leg through the REST API. Both end its ConversationRelay session (`functions/.utils/end-session.ts`):
+Every leg ends the call when it leaves ([who ends the call](conference-calls.md#who-ends-the-call)). Neither tool hangs up the AI leg through the REST API. Both end its ConversationRelay session (`functions/.utils/end-session.ts`):
 
 1. Set `session.pendingHandoffData = { type: 'end', handoffData: '{"reason":…,"conferenceName":…}' }`.
 2. Speak the farewell. TAC only sends `pendingHandoffData` from `sendResponse`, straight after the reply, so the farewell is required: it's what carries the `end`.
@@ -79,11 +75,10 @@ With no LLM connected, the blueprint calls two tools itself. Both are fenced as 
 
 | Trigger | Tool | Where |
 |---|---|---|
-| The business asks for the customer ("can you bridge in the customer") | `bridge_primary_user` | `onMessageReady` in `src/index.ts` |
-| The bridged consumer **answers** (their `primary-user` leg joins the conference) | `leave_call`, saying "Now connecting you with the original consumer, I'll leave you to it, goodbye." | `participant-join` in `conference/status.ts` |
+| The business asks for the user ("can you bridge in the customer") | `bridge_primary_user` | `onMessageReady` in `src/index.ts` |
+| The bridged user **answers** (their `primary-user` leg joins the conference) | `leave_call`, saying "Now connecting you with the original consumer, I'll leave you to it, goodbye." | `participant-join` in `conference/status.ts` |
 
-So after a successful bridge, the AI hands over and drops off, and the business and consumer carry on. Either of them hanging up then ends the call.
+So after a successful bridge, the AI hands over and drops off, and the business and user carry on. Either of them hanging up then ends the call.
 
-- **Needs a working bridge.** That needs an approved Trust Hub Business Profile; see [twilio-approvals.md](../twilio-approvals.md#voice-concurrency-required-for-bridging).
 - **`end_call` has no demo trigger.** Try it with the route above.
 - **Possible clipping:** if ConversationRelay ends the session before the farewell finishes playing, add a short delay before sending the `end` (in `end-session.ts`).

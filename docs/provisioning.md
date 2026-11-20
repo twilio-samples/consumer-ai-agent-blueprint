@@ -36,7 +36,7 @@ Interactive, one command, needs only the Account SID and Auth Token. Every step 
 
 Grow and shrink the leased (scenario 2) and one-way (scenario 3) pools from the dashboard (**Management → Pools**), the API, or the CLI. All three use the same logic (`src/custom-routes/provisioning/.utils/numbers.ts`).
 
-- **Dedicated numbers (scenario 4) aren't pooled.** `/caller-id/selection` buys one when a customer first asks, and release gives it back to Twilio.
+- **Dedicated numbers (scenario 4) aren't pooled.** `/caller-id/selection` buys one when a user first asks, and release gives it back to Twilio.
 - **Costs money:** each number is billed monthly until it's deactivated. Preview first (dashboard **Preview**, API `dryRun`, CLI `--dry-run`).
 - After your public domain changes, `npm run update-domain` re-points every pool number (and the rest).
 
@@ -69,7 +69,7 @@ All API-key protected (`Authorization: Bearer <DASHBOARD_API_KEY>`). `:pool` is 
 
 - Each number is checked again right before release. Numbers **in use are skipped**, never released:
   - **leased:** it has an active lease (callbacks from that business route by it)
-  - **one-way:** it's on a call, or a granted selection that can still place calls points at it (not revoked, not expired, and its customer still exists)
+  - **one-way:** it's on a call, or a granted selection that can still place calls points at it (not revoked, not expired, and its user still exists)
 - A free number is released from the Twilio account first, then marked `retired`. If Twilio refuses, it stays in the pool.
 - `200 { results: [ { phoneNumber, outcome } ] }`, where `outcome` is `released`, `already_absent` (gone from Twilio already; retired anyway), `in_use` (with `inUse` reasons), `not_in_pool` or `failed`.
 - **Can't be undone:** a released number may not be available to buy back.
@@ -82,9 +82,4 @@ All API-key protected (`Authorization: Bearer <DASHBOARD_API_KEY>`). `:pool` is 
 - **Re-running adds `--count` more** numbers. It doesn't top up to a target.
 - There's no CLI for deactivating; use the dashboard or the API.
 
-## Shortlist (not scripted yet)
-
-- **CNAM branding** for leased numbers.
-- **Verify Fraud Guard**: turn it on for the Verify Service.
-- **Event Streams sink**: webhook for Verify events.
-- **Geo-permissions**: limit SMS and voice destination countries.
+Not scripted yet (CNAM branding, Verify Fraud Guard, geo-permissions): see [todo.md](todo.md).

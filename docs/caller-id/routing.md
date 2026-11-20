@@ -13,7 +13,7 @@ Before a call enters a conference, `/twiml` works out **who the agent is acting 
 | Leased pool number | No matching lease (expired, released, or **the business calling from a different number**) | Shared-number message, hang up |
 | One-way pool number | always | Shared-number message, hang up |
 | Assigned dedicated number | always | Owner's agent (`externalCustomerId`, scenario `unique`) |
-| Anything else (e.g. the main number) | | Default agent, no customer binding |
+| Anything else (e.g. the main number) | | Default agent, no user binding |
 
 - **Lease expiry is checked when the lease is looked up**, so a callback is refused on time even before the sweeper runs.
 
@@ -42,7 +42,7 @@ then the call hangs up.
 | `one_way_number` | Any call to a one-way pool number |
 
 - **Defined in** `STATIC_MESSAGES` in `number-routing.ts`. Both reasons use the same text.
-- **To extend:** replace the `static-message` branch in `conference/twiml.ts` with voicemail (`<Record>` plus transcription), a human concierge hand-off, or in-app delivery to the customer.
+- **To extend:** replace the `static-message` branch in `conference/twiml.ts` with voicemail (`<Record>` plus transcription), a human concierge hand-off, or in-app delivery to the user.
 
 ## Known limitation: callbacks depend on the business's caller ID
 
@@ -52,11 +52,11 @@ then the call hangs up.
   - a different branch line or a direct dial
   - a main number that masks outbound calls
   - a blocked or anonymous caller ID
-- **Why it's inherent:** it comes from keying leases on (customer, business), which is what lets one leased number serve many customers at once.
+- **Why it's inherent:** it comes from keying leases on (user, business), which is what lets one leased number serve many users at once.
 - **Possible fixes** ([../todo.md](../todo.md)):
   - extra business numbers per lease
   - a lease-picker fallback
-  - voicemail to the customer
+  - voicemail to the user
 
 ## Call context fields set here
 

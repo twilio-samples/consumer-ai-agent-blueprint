@@ -9,9 +9,9 @@ From an empty checkout to an AI placing a call on behalf of an onboarded user.
 
 - **Node.js 22.13 or newer.** Check with `node --version`.
 - **A Twilio account.** You only need its **Account SID and Auth Token** (Console → Account info). Setup creates everything else.
-  - To try **bridging the customer into a call** you also need an approved **Trust Hub Business Profile**. Without one, Twilio's concurrency limit blocks the third leg. Everything else works without it. See [twilio-approvals.md](twilio-approvals.md#voice-concurrency-required-for-bridging).
-- **An HTTPS tunnel** to port 8000 on your machine. These steps use [ngrok](https://ngrok.com); any tunnel works. The app doesn't start or manage it.
-- **`jq`**, optional, to make the curl output readable.
+  - To try **bridging the user into a call** you also need an approved **Trust Hub Business Profile**. Without one, Twilio's concurrency limit blocks the third leg; everything else works. See [twilio-approvals.md](twilio-approvals.md#voice-concurrency-required-for-bridging).
+- **An HTTPS tunnel** to port 8000 on your machine (or your `PORT`). These steps use [ngrok](https://ngrok.com); any tunnel works. The app doesn't start or manage it.
+- **`jq`**, for the curl steps (6-8). The dashboard doesn't need it.
 
 Using Claude Code? Ask it to "set up this repo": the `setup` skill walks through these steps.
 
@@ -92,9 +92,9 @@ npm run dev
 
 **Easiest:** open `https://<TWILIO_VOICE_PUBLIC_DOMAIN>/dashboard` (the host from `.env`, also printed by setup) and sign in with `DASHBOARD_API_KEY`. From there you can onboard a user, pick a caller ID in any of the four scenarios, place calls and release numbers. See [dashboard.md](dashboard.md).
 
-**Smoke test (optional):** call your main number. The AI answers. No LLM is connected, so whatever you say, it replies: "This is a demo app and is not connected to an LLM. You can, however, ask me to bridge the customer I represent into the call."
+**Smoke test (optional):** call your main number. The AI answers. No LLM is connected, so whatever you say, it replies: "This is a demo app and is not connected to an LLM. You can, however, ask me to bridge the customer I represent into the call." (On the main number a bridge request fails: that call isn't for any user.)
 
-**Or with curl**, as an AI platform would: steps 6-8. Set up shell variables first:
+**Or with curl**, as an AI platform would: steps 6-8. Every block below can be pasted as is. Set up shell variables first:
 
 ```bash
 export BASE="https://$(grep ^TWILIO_VOICE_PUBLIC_DOMAIN .env | cut -d= -f2)"
@@ -107,7 +107,7 @@ export BUSINESS="+1…"            # a number you're allowed to call, standing i
 
 Every caller-ID scenario requires an onboarded user whose onboarding hasn't expired.
 
-### 7a. Create the user and send an OTP
+### 6a. Create the user and send an OTP
 
 ```bash
 curl -s -X POST "$BASE/onboarding/new-user" \
@@ -123,15 +123,16 @@ curl -s -X POST "$BASE/onboarding/new-user" \
 ```
 
 - **Expect** `201 { "status": "accepted", "user": { "checks": { "possession": { "status": "pending" }, … } } }`.
-- **`tier: "caller-id-only"`** runs the OTP and line type: all you need to place calls. **`caller-id-sim-swap`** adds a SIM swap check, and an identity match if you also send an optional `identity` object (name, address, date of birth). See [onboarding/README.md](onboarding/README.md#tiers).
+- **`caller-id-only`** is all you need to place calls: the OTP proves the user holds the phone. The other tier and the optional identity match are in [onboarding/README.md](onboarding/README.md#tiers).
 - **Checks your account isn't approved for** show `unavailable`. See [twilio-approvals.md](twilio-approvals.md).
 
-### 7b. Submit the code the user received
+### 6b. Submit the code the user received
 
 ```bash
+OTP=123456   # replace with the code from the text
 curl -s -X POST "$BASE/onboarding/verify-otp" \
   -H "Authorization: Bearer $KEY" -H 'content-type: application/json' \
-  -d '{ "externalCustomerId": "cust_demo", "code": "123456" }' | jq '.user.checks.possession'
+  -d "{ \"externalCustomerId\": \"cust_demo\", \"code\": \"$OTP\" }" | jq '.user.checks.possession'
 ```
 
 - **Expect** `"status": "approved"`. A wrong code leaves it `pending`.
@@ -143,7 +144,7 @@ curl -s -X POST "$BASE/onboarding/verify-otp" \
     -d '{ "externalCustomerId": "cust_demo" }' | jq '.user.checks.possession'
   ```
 
-### 7c. Read the stored outcome
+### 6c. Read the stored outcome
 
 ```bash
 curl -s "$BASE/onboarding/users/cust_demo" -H "Authorization: Bearer $KEY" | jq
@@ -156,101 +157,100 @@ Every call takes two requests:
 1. **`POST /caller-id/selection`** returns a `selectionId` and the `callerId` to use.
 2. **`POST /functions/place-outbound-call`** takes that `selectionId` and the same destination (`to`).
 
-**Helper:** paste this once to save typing; each scenario below uses it.
+**Paste these two helpers once.** Each prints the response and saves the ID the next step needs (`$SEL`, then `$CALL_SID`):
 
 ```bash
-# usage: place_call <selectionId>
-
-place_call() {   
-  curl -s -X POST "$BASE/functions/place-outbound-call" \
+# usage: select_caller_id <type> ['"extra": "json fields"']
+select_caller_id() {
+  local res
+  res=$(curl -s -X POST "$BASE/caller-id/selection" \
     -H "Authorization: Bearer $KEY" -H 'content-type: application/json' \
-    -d "{ \"selectionId\": \"$1\", \"to\": \"$BUSINESS\", \"params\": { \"welcomeGreeting\": \"Hi, I'm calling on behalf of Sam.\" } }" | jq
+    -d "{ \"type\": \"$1\", \"externalCustomerId\": \"cust_demo\", \"destination\": \"$BUSINESS\"${2:+, $2} }")
+  echo "$res" | jq
+  SEL=$(echo "$res" | jq -r .selectionId)
+}
+
+# usage: place_call   (uses $SEL)
+place_call() {
+  local res
+  res=$(curl -s -X POST "$BASE/functions/place-outbound-call" \
+    -H "Authorization: Bearer $KEY" -H 'content-type: application/json' \
+    -d "{ \"selectionId\": \"$SEL\", \"to\": \"$BUSINESS\", \"params\": { \"welcomeGreeting\": \"Hi, I'm calling on behalf of Sam.\" } }")
+  echo "$res" | jq
+  CALL_SID=$(echo "$res" | jq -r .callSid)
 }
 ```
 
-- **Expect** `201 { "status": "placed", "attemptId": "OC…", "callSid": "CA…", "from": "+1…" }`.
+- **Expect** from `place_call`: `201 { "status": "placed", "attemptId": "OC…", "callSid": "CA…", "from": "+1…" }`.
 - **When `$BUSINESS` answers,** the AI joins the call.
 - **The caller ID always comes from the selection.** `from` isn't accepted.
+- **AI disclosure:** the greeting above says who the AI is calling for. Disclosing that the caller is an AI, in the greeting or straight after it, is good practice and required in some places.
 
 ### Scenario 1: `on-behalf-of` (the user's own number)
 
-The business sees the user's own number. That number must first be verified on your Twilio account.
+The business sees the user's own number. Twilio must first confirm the user owns it, by calling them.
 
 ```bash
-curl -s -X POST "$BASE/caller-id/selection" \
-  -H "Authorization: Bearer $KEY" -H 'content-type: application/json' \
-  -d "{ \"type\": \"on-behalf-of\", \"externalCustomerId\": \"cust_demo\", \"destination\": \"$BUSINESS\" }" | jq
+select_caller_id on-behalf-of
 ```
 
 **The first time,** you get `202 pending_verification` with a `validationCode`:
 
 1. Twilio calls `$USER_PHONE` from +1 415-723-4000.
 2. The user answers and types the `validationCode` on the keypad. Wait until the call ends.
-3. **Send the same request again.** You now get `201 granted`, with `callerId` set to the user's number.
-   - **Still `pending_verification`** means the call hasn't been completed yet. Placing a call now gives `409 selection_not_granted`.
-   - **`validationCode` changed** means the earlier attempt failed or timed out. Answer the new call.
+3. **Run `select_caller_id on-behalf-of` again.** You now get `201 granted`, with `callerId` set to the user's number. Then:
 
 ```bash
-SEL=$(curl -s -X POST "$BASE/caller-id/selection" \
-  -H "Authorization: Bearer $KEY" -H 'content-type: application/json' \
-  -d "{ \"type\": \"on-behalf-of\", \"externalCustomerId\": \"cust_demo\", \"destination\": \"$BUSINESS\" }" | jq -r .selectionId)
-place_call "$SEL"
+place_call
 ```
 
-- **Requires** the user's possession (OTP) to be approved.
-- **The verification lasts 30 days** and resets each time it's used. See [caller-id/on-behalf-of.md](caller-id/on-behalf-of.md).
+- **Still `pending_verification`** means the call hasn't been completed yet. Placing a call now gives `409 selection_not_granted`.
+- **`validationCode` changed** means the earlier attempt failed or timed out. Answer the new call.
+- **Later calls skip the verification call** until it expires: 30 days, reset on each use. See [caller-id/on-behalf-of.md](caller-id/on-behalf-of.md).
 
-### Scenario 2: `business-with-proxy` (leased number)
+### Scenario 2: `business-with-proxy` (business two-way with proxy, leased number)
 
 A pool number is leased to this user for calls to this business. If the business calls that number back, the call reaches the same user's agent.
 
 ```bash
-SEL=$(curl -s -X POST "$BASE/caller-id/selection" \
-  -H "Authorization: Bearer $KEY" -H 'content-type: application/json' \
-  -d "{
-    \"type\": \"business-with-proxy\",
-    \"externalCustomerId\": \"cust_demo\",
-    \"destination\": \"$BUSINESS\",
-    \"leaseTtlSeconds\": 7200,
-    \"purpose\": \"quote for christmas light installation\"
-  }" | tee /dev/stderr | jq -r .selectionId)
-place_call "$SEL"
+select_caller_id business-with-proxy '"leaseTtlSeconds": 7200, "purpose": "quote for christmas light installation"'
+place_call
 ```
 
 - **`leaseTtlSeconds` is required.** The maximum is 90 days.
 - **Try a callback:** from `$BUSINESS`, call the `callerId` you were given. It routes to the agent. From any other phone you'll hear the shared-number message instead.
-- **Bring the user into a live call:** this only works **after `$BUSINESS` has answered** and the AI has joined. Use the `callSid` from `place_call` as the `conferenceName`. `$USER_PHONE` then rings from the leased number.
-
-  ```bash
-  curl -s -X POST "$BASE/functions/bridge-primary-user" \
-    -H "Authorization: Bearer $KEY" -H 'content-type: application/json' \
-    -d '{ "conferenceName": "CA…" }' | jq
-  ```
 
 ### Scenario 3: `business-one-way` (shared number)
 
 A number from the shared pool, never reserved. Callbacks hear the shared-number message.
 
 ```bash
-SEL=$(curl -s -X POST "$BASE/caller-id/selection" \
-  -H "Authorization: Bearer $KEY" -H 'content-type: application/json' \
-  -d "{ \"type\": \"business-one-way\", \"externalCustomerId\": \"cust_demo\", \"destination\": \"$BUSINESS\" }" | tee /dev/stderr | jq -r .selectionId)
-place_call "$SEL"
+select_caller_id business-one-way
+place_call
 ```
 
 ### Scenario 4: `unique` (dedicated number)
 
-A number dedicated to this user. **The first request buys it** (billed monthly), and later requests return the same number.
+A number dedicated to this user. **The first request buys it** (billed monthly), and later requests return the same number. Inbound calls to it reach the user's agent.
 
 ```bash
-SEL=$(curl -s -X POST "$BASE/caller-id/selection" \
-  -H "Authorization: Bearer $KEY" -H 'content-type: application/json' \
-  -d "{ \"type\": \"unique\", \"externalCustomerId\": \"cust_demo\", \"destination\": \"$BUSINESS\" }" | tee /dev/stderr | jq -r .selectionId)
-place_call "$SEL"
+select_caller_id unique
+place_call
 ```
 
 - **`details.assignment`** is `provisioned` on the first request and `existing` after that.
-- **Inbound calls** to this number reach the user's agent.
+
+### Bridge the user into the call (any scenario)
+
+Only **after `$BUSINESS` has answered** and the AI has joined. `$USER_PHONE` rings from the caller ID for that scenario ([which one](caller-id/bridge.md#caller-id-per-scenario)). Needs an approved Business Profile (see step 0).
+
+```bash
+curl -s -X POST "$BASE/functions/bridge-primary-user" \
+  -H "Authorization: Bearer $KEY" -H 'content-type: application/json' \
+  -d "{ \"conferenceName\": \"$CALL_SID\" }" | jq
+```
+
+Or, as the business, just say "can you bridge in the customer".
 
 ## 8. Release the user's numbers
 
@@ -279,7 +279,7 @@ To narrow it, add `"type": "business-with-proxy" | "unique" | "on-behalf-of"`, o
 | `503 leased_pool_exhausted` | Every leased number already has a lease to that business. Add more on the dashboard (**Management → Pools**). |
 | Server won't start: `Missing required environment variable` | Run `npm run setup` (step 3) |
 | A call didn't behave as expected | `npm run diagnose` explains the last call: events, call legs, webhooks and Twilio alerts |
-| Bridge request: busy tone, customer's phone never rings | No approved Trust Hub Business Profile, so Twilio's concurrency limit rejects the third leg (10004). Get the profile approved; bridging then works with no changes. See [twilio-approvals.md](twilio-approvals.md#voice-concurrency-required-for-bridging). |
+| Bridge request: busy tone, the user's phone never rings | No approved Trust Hub Business Profile (10004). See [twilio-approvals.md](twilio-approvals.md#voice-concurrency-required-for-bridging). |
 
 ## Next steps
 

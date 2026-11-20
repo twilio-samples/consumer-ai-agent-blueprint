@@ -15,6 +15,7 @@
  *      for the LLM's bridge_primary_user tool call - see the fenced block)
  *   8. after start: close calls left "active" by a previous run that died mid-call
  */
+import './quiet-warnings.js';
 import 'dotenv/config';
 import formbody from '@fastify/formbody';
 import Fastify, { type FastifyBaseLogger } from 'fastify';

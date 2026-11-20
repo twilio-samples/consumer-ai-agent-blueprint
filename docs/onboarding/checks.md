@@ -9,7 +9,7 @@ All Lookup-based checks share **one** Lookup v2 request (`Fields=line_type_intel
 
 - API: Lookup `line_type_intelligence`
 - Stored in columns: `line_type` (`mobile`, `landline`, `fixedVoip`, `nonFixedVoip`, `tollFree`, …), `line_type_carrier`
-- No status. It's a data point; consumers decide what's acceptable.
+- No status. It's a data point; your policy decides what's acceptable.
 - Coverage: worldwide. Canadian numbers need NPAC approval (error 60601).
 
 ## Possession (OTP)
@@ -26,6 +26,7 @@ All Lookup-based checks share **one** Lookup v2 request (`Fields=line_type_intel
 
 ## Ownership (Identity Match), `caller-id-sim-swap` only, and only if `identity` is sent
 
+- A signal of how well the supplied details match the carrier's records, not proof of identity.
 - API: Lookup `identity_match`, with the `identity` fields as query params
 - Statuses:
   - `completed`: Twilio returned match levels

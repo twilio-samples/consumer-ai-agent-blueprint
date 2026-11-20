@@ -1,10 +1,10 @@
 # Caller-ID selection
 
-Gives the AI a caller ID for a call it's about to place for a customer.
+Gives the AI a caller ID for a call it's about to place for a user.
 
 - Code: `src/custom-routes/caller-id/selection/`
   - `index.ts`: the route
-  - `.utils/validate-authority.ts`: may this customer have a number?
+  - `.utils/validate-authority.ts`: may this user have a number?
   - `.utils/selectors.ts`: one selector per scenario
 - Shared types: `src/custom-routes/caller-id/.utils/types.ts`
 
@@ -48,7 +48,7 @@ Gives the AI a caller ID for a call it's about to place for a customer.
 | Status | Body | When |
 |---|---|---|
 | `201` | `{ status: "granted", selectionId, callerId, callbackNumber, leaseId?, expiresAt? }` | Number handed out |
-| `202` | `{ status: "pending_verification", selectionId, phoneNumber, validationCode }` | on-behalf-of only: the customer must complete Twilio's verification call, then ask again |
+| `202` | `{ status: "pending_verification", selectionId, phoneNumber, validationCode }` | on-behalf-of only: the user must complete Twilio's verification call, then ask again |
 | `400` | `{ status: "failed", error }` | Bad input, missing or excessive `leaseTtlSeconds` |
 | `403` | `{ status: "denied", selectionId, reasons }` | validate-authority refused |
 | `502` | `no_numbers_available` \| `number_search_failed` \| `number_purchase_failed` | `unique` only: couldn't buy a number |
@@ -70,8 +70,8 @@ Gives the AI a caller ID for a call it's about to place for a customer.
 - **Input:** `type`, `target`, `externalCustomerId`, `destination`, and the stored onboarding record.
 - **Default policy:**
   - **Deny** if there's no onboarding record (`no_onboarding_record`).
-  - **Deny** if the onboarding record has expired (`onboarding_expired`). The customer must onboard again (`POST /onboarding/new-user`), which resets the expiry.
-  - **Deny** `on-behalf-of` unless possession is approved (`possession_not_approved`), because the AI will present the customer's own number.
+  - **Deny** if the onboarding record has expired (`onboarding_expired`). The user must onboard again (`POST /onboarding/new-user`), which resets the expiry.
+  - **Deny** `on-behalf-of` unless possession is approved (`possession_not_approved`), because the AI will present the user's own number.
   - Otherwise **allow**, with a note: `possession_not_approved`.
 - **Signals snapshot** stored on the audit record: tier, expired, possession, ownership and score, SIM swap, device intel, line type.
 - **Replace it** with `setAuthorityPolicy(fn)` before `server.start()`:
@@ -93,26 +93,14 @@ setAuthorityPolicy(({ type, onboarding }) => {
 
 | Scenario | Selector | Behaviour |
 |---|---|---|
-| `business-with-proxy` | `selectLeased` | Reuse the active lease for (customer, business), extending it if the new TTL is longer. Otherwise lease the pool number with the fewest active leases that has **no** active lease to this business. |
+| `business-with-proxy` | `selectLeased` | Reuse the active lease for (user, business), extending it if the new TTL is longer. Otherwise lease the pool number with the fewest active leases that has **no** active lease to this business. |
 | `business-one-way` | `selectOneWay` | Pluggable strategy (`setOneWayStrategy`); the default is least recently used. Increments `use_count`. |
-| `unique` | `selectDedicated` | Return the customer's dedicated number. If they have none, **buy one on the fly** and assign it. `details.assignment` is `existing` or `provisioned`. |
-| `on-behalf-of` | `selectOnBehalfOf` | The customer's onboarded number. It must be a verified caller ID: extend it, adopt it, or start verification (`202`). See [on-behalf-of.md](on-behalf-of.md). |
+| `unique` | `selectDedicated` | Return the user's dedicated number. If they have none, **buy one on the fly** and assign it. `details.assignment` is `existing` or `provisioned`. |
+| `on-behalf-of` | `selectOnBehalfOf` | The user's onboarded number. It must be a verified caller ID: extend it, adopt it, or start verification (`202`). See [on-behalf-of.md](on-behalf-of.md). |
 
 - **Lease allocation runs in one SQLite transaction**, so two requests can't take the same (number, business) route.
 - **Expired leases are marked first**, so they never block allocation.
 
 ## Then place the call
 
-```json
-POST /functions/place-outbound-call
-{ "selectionId": "<selectionId>", "to": "<destination>" }
-```
-
-- The caller ID is taken from the selection; `from` is not accepted.
-- **The selection must be:**
-  - granted
-  - for that `destination`
-  - at most `CALLER_ID_SELECTION_MAX_AGE_SECONDS` old (default 24h)
-  - for an active lease, in scenario 2
-  - for a number that's still verified, in scenario 1
-- See [../services/outbound-calls.md](../services/outbound-calls.md).
+`POST /functions/place-outbound-call { "selectionId", "to" }`. The caller ID comes from the selection, and the selection is checked again at call time (granted, not revoked, same destination, at most `CALLER_ID_SELECTION_MAX_AGE_SECONDS` old, lease still active, number still verified). See [../services/outbound-calls.md](../services/outbound-calls.md#selection-checks).

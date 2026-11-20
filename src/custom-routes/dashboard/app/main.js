@@ -21,9 +21,9 @@ const TABS = [
 ];
 
 function Dashboard({ signOut }) {
-  const [tab, setTab] = useState(() => location.hash.slice(1) || 'management');
+  const [tab, setTab] = useState(() => location.hash.slice(1) || 'guide');
   const stats = usePolling(api.stats);
-  const Active = (TABS.find((t) => t.id === tab) ?? TABS[1]).Component;
+  const Active = (TABS.find((t) => t.id === tab) ?? TABS[0]).Component;
 
   const select = (id) => {
     setTab(id);

@@ -13,7 +13,7 @@
 import { useState } from 'react';
 import { Modal } from '../components/Modal.js';
 import { api } from '../lib/api.js';
-import { errorText, TIERS, tierValue } from '../lib/format.js';
+import { errorText, phoneHint, TIERS, tierValue, toE164 } from '../lib/format.js';
 import { useAction } from '../lib/hooks.js';
 import { Button, Field, Notice, html } from '../lib/ui.js';
 
@@ -27,7 +27,7 @@ const IDENTITY_FIELDS = [
   ['postalCode', 'Postal code'],
   ['countryCode', 'Country code (e.g. US)'],
   ['dateOfBirth', 'Date of birth (YYYY-MM-DD)'],
-  ['nationalId', 'National ID'],
+  ['nationalId', 'National ID (in the US, your SSN)'],
 ];
 
 export function AddUserModal({ existingIds, onClose, onDone, initial }) {
@@ -52,7 +52,7 @@ export function AddUserModal({ existingIds, onClose, onDone, initial }) {
     const res = await api.onboard({
       ...form,
       externalCustomerId: id,
-      phoneNumber: form.phoneNumber.trim(),
+      phoneNumber: toE164(form.phoneNumber),
       termsAcceptedAt: new Date().toISOString(),
       ...(Object.keys(cleanIdentity).length && { identity: cleanIdentity }),
     });
@@ -60,7 +60,7 @@ export function AddUserModal({ existingIds, onClose, onDone, initial }) {
     return res.data.user;
   });
 
-  const valid = id && /^\+[1-9]\d{6,14}$/.test(form.phoneNumber.trim());
+  const valid = id && !!toE164(form.phoneNumber);
 
   return html`
     <${Modal}
@@ -77,7 +77,7 @@ export function AddUserModal({ existingIds, onClose, onDone, initial }) {
         <${Field} label="External customer ID" hint="Your platform's ID for this user. Must be unique.">
           <input value=${form.externalCustomerId} onInput=${set('externalCustomerId')} autofocus />
         <//>
-        <${Field} label="Phone number" hint="E.164, e.g. +13125550123">
+        <${Field} label="Phone number" hint=${phoneHint(form.phoneNumber, 'e.g. +13125550123 (US numbers can skip the +1)')}>
           <input value=${form.phoneNumber} onInput=${set('phoneNumber')} placeholder="+1…" />
         <//>
         <${Field} label="Checks" hint=${TIERS[form.tier].runs}>

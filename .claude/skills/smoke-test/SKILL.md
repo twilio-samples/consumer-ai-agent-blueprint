@@ -13,7 +13,7 @@ Placing calls and sending OTPs cost a little money and ring real phones: confirm
 
 Tell the user to open `https://<TWILIO_VOICE_PUBLIC_DOMAIN>/dashboard` (sign in with `DASHBOARD_API_KEY` from `.env`), then:
 
-1. **Management > Users > + Onboard user** - their mobile number (E.164, e.g. +13125550123), OTP by SMS. Enter the code.
+1. **Management > Users > + Onboard user** - their mobile number (e.g. +13125550123; US numbers can skip the +1), OTP by SMS. Enter the code.
 2. **Call** on that user - pick **3 · Business one-way** (needs no extra setup), enter the "business" phone, place the call. The business phone rings and the AI joins.
 3. **Audit > Events** shows the call's timeline.
 

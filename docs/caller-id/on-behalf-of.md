@@ -1,6 +1,6 @@
 # On behalf of (scenario 1)
 
-The AI calls a business **from the customer's own phone number**. The business sees the customer's number, and callbacks go straight to the customer.
+The AI calls a business **from the user's own phone number**. The business sees the user's number, and callbacks go straight to the user.
 
 - Code:
   - `caller-id/selection/.utils/selectors.ts` (`selectOnBehalfOf`)
@@ -10,13 +10,13 @@ The AI calls a business **from the customer's own phone number**. The business s
 
 ## Security model
 
-This implementation uses the **maximum-security model**. Before the AI may present a customer's number, that number must be:
+This implementation uses the **maximum-security model**. Before the AI may present a user's number, that number must be:
 
-1. **Onboarded, with possession approved:** the customer proved they hold the phone with an OTP. Otherwise selection is denied (`403 possession_not_approved`).
-2. **Verified on the Twilio account as a caller ID:** the customer answers a verification call from Twilio and enters a code.
+1. **Onboarded, with possession approved:** the user proved they hold the phone with an OTP. Otherwise selection is denied (`403 possession_not_approved`).
+2. **Verified on the Twilio account as a caller ID:** the user answers a verification call from Twilio and enters a code.
 3. **Time-limited:** the verification lasts `VERIFIED_CALLER_ID_TTL_DAYS` (default 30). After that it's **removed from the account** automatically.
 
-> **Note:** this model is the most secure, but it adds friction for consumers. They must answer a verification call before their first on-behalf-of call, and again after each expiry. Alternative approaches with less friction are available; speak to your Twilio sales team.
+> **Note:** this model is the most secure, but it adds friction for users. They must answer a verification call before their first on-behalf-of call, and again after each expiry. Alternative approaches with less friction are available; speak to your Twilio sales team.
 
 ## Flow
 
@@ -28,21 +28,21 @@ POST /caller-id/selection { type: "on-behalf-of", externalCustomerId, destinatio
    ├─ already verified on the account ─────────► 201 granted  (adopted, TTL set)
    └─ not verified ────────────────────────────► 202 pending_verification { validationCode }
                                                     │
-        Twilio calls the customer ◄─────────────────┘
-        customer enters the code on the keypad
+        Twilio calls the user ◄─────────────────┘
+        user enters the code on the keypad
                                                     │
         POST /caller-id/verification-status ◄───────┘  (Twilio: success | failed)
                                                     │
-POST /caller-id/selection again ───────────────────► 201 granted { callerId: <customer's number> }
-POST /functions/place-outbound-call { selectionId, to } ─► the business sees the customer's number
+POST /caller-id/selection again ───────────────────► 201 granted { callerId: <user's number> }
+POST /functions/place-outbound-call { selectionId, to } ─► the business sees the user's number
 ```
 
 ## `POST /caller-id/selection` responses (on-behalf-of)
 
 | Status | `status` | Meaning |
 |---|---|---|
-| `201` | `granted` | `callerId` is the customer's number; `expiresAt` is when its verification lapses |
-| `202` | `pending_verification` | Show `validationCode` to the customer, then ask again once they've answered Twilio's call |
+| `201` | `granted` | `callerId` is the user's number; `expiresAt` is when its verification lapses |
+| `202` | `pending_verification` | Show `validationCode` to the user, then ask again once they've answered Twilio's call |
 | `400` | `failed` | `target` must be `business`; you can't call someone from their own number |
 | `403` | `denied` | No onboarding record, or possession not approved |
 | `409` | `failed` | `customer_not_onboarded` |
@@ -65,11 +65,11 @@ POST /functions/place-outbound-call { selectionId, to } ─► the business sees
 - **Set** when the number is verified or adopted.
 - **Reset** on every granted on-behalf-of selection, so the clock restarts with each use.
 - **On expiry:** the sweeper (every `CALLER_ID_LEASE_SWEEP_INTERVAL_MS`) removes the caller ID from the Twilio account and marks the record `removed`. The next request starts verification again.
-- **Shared numbers:** if two customers verified the same phone number, it stays on the account until the last one expires.
+- **Shared numbers:** if two users verified the same phone number, it stays on the account until the last one expires.
 
 ## Placing the call
 
-- `place-outbound-call` re-checks, **at call time**, that the customer's number is still verified and unexpired.
+- `place-outbound-call` re-checks, **at call time**, that the user's number is still verified and unexpired.
 - A selection granted earlier can't be used after a release or expiry (`409 caller_id_not_verified`).
 
 ## Release
