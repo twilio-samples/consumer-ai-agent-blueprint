@@ -28,6 +28,7 @@ Skills in `.claude/skills/`: `setup`, `update-domain`, `diagnose-call`, `reconci
 - Dashboard: `src/custom-routes/dashboard/app/` - plain ES modules + htm, React from a CDN, no build. New files must be added to the allow-list in `dashboard/page.ts`.
 - Scripts: `src/scripts/`, shared helpers in `src/scripts/.utils/` (prompts, `.env` merge, Twilio resources, webhooks, checks).
 - Docs: `README.md` (overview) and `docs/` (one topic per file). Keep them in step with code changes.
+- Architecture diagram: `docs/diagrams/architecture-interactive.html` is the source (layout in `NODES`/`EDGES`, walk-throughs in `FLOWS`). `docs/diagrams/architecture-overview.png` is a 2x screenshot of its `#diagram` element opened with `#static`; regenerate it after changing the layout.
 
 ## Safety
 

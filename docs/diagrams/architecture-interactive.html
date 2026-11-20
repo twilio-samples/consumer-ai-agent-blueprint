@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Consumer AI Agent blueprint · architecture</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<!--
+  One source for both diagrams:
+    open this file              interactive walk-throughs
+    open with #static           the plain diagram (screenshotted to architecture-overview.png)
+  Layout lives in NODES / EDGES below; walk-throughs in FLOWS.
+-->
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#030B24;color:#F2F5FB;font-family:Inter,-apple-system,sans-serif;line-height:1.55}
+.wrap{max-width:1640px;margin:0 auto;padding:32px 36px 48px}
+.eyebrow{font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#F22F46}
+h1{font-size:30px;font-weight:800;letter-spacing:-.02em;margin:6px 0 8px}
+.sub{color:#9AA6C0;max-width:980px;font-size:14px;margin-bottom:20px}
+.panel{background:#050F2E;border:1px solid #1B2850;border-radius:14px;padding:14px}
+svg{width:100%;height:auto;display:block}
+.legend{display:flex;gap:26px;flex-wrap:wrap;color:#9AA6C0;font-size:12.5px;margin:14px 4px 0}
+.legend i{display:inline-block;width:26px;height:0;border-top:2px solid;vertical-align:middle;margin-right:8px}
+.legend i.dash{border-top-style:dashed}
+code{background:#1B2850;padding:1px 5px;border-radius:4px;font-size:11.5px;color:#F2F5FB}
+
+.stick{position:sticky;top:0;z-index:20;background:#030B24;margin:0 -36px 8px;padding:10px 36px 4px;box-shadow:0 10px 14px -10px #030B24}
+.ctl{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:10px}
+.ctl button{background:#0F1936;border:1px solid #243564;color:#C9D3EA;font:600 12.5px Inter,sans-serif;padding:8px 14px;border-radius:8px;cursor:pointer;white-space:nowrap}
+.ctl button:hover:not(:disabled){border-color:#F22F46;color:#fff}
+.ctl button:disabled{opacity:.35;cursor:default}
+.seg{display:inline-flex;flex-wrap:wrap;align-items:center;border:1px solid #243564;border-radius:10px;background:#0A1330;padding:3px}
+.seg .seglbl{font:700 10px Inter,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#6F7C9E;padding:0 10px 0 9px}
+.ctl .seg button{border:0;background:transparent;color:#9AA6C0;font-size:13px;padding:8px 12px;border-radius:7px}
+.ctl .seg button:hover:not(.on){color:#fff;background:#14224A}
+.ctl .seg button.on{background:#F22F46;color:#fff;cursor:default}
+.ctl .sep{width:1px;height:28px;background:#1B2850;margin:0 6px}
+.dots{display:flex;gap:6px;align-items:center;margin-left:auto}
+.dots button{width:12px;height:12px;padding:0;border-radius:50%;border:1.5px solid #4a5a88;background:none}
+.dots button.done{background:#4a5a88}
+.dots button.cur{background:#F22F46;border-color:#F22F46;box-shadow:0 0 0 3px rgba(242,47,70,.25)}
+.rib{display:flex;align-items:stretch;margin-bottom:10px;overflow-x:auto;scrollbar-width:none}
+.rib:empty{display:none}
+.rc{flex:1 1 0;min-width:96px;position:relative;padding:7px 10px 7px 16px;border:1px solid #243564;border-left:0;background:#0A1330;cursor:pointer;color:#6F7C9E;clip-path:polygon(0 0,calc(100% - 10px) 0,100% 50%,calc(100% - 10px) 100%,0 100%,10px 50%);margin-left:-6px;transition:background .25s,color .25s,flex-grow .25s}
+.rc:first-child{margin-left:0;padding-left:12px;clip-path:polygon(0 0,calc(100% - 10px) 0,100% 50%,calc(100% - 10px) 100%,0 100%)}
+.rc .rs{font:700 11.5px Inter,sans-serif;display:flex;gap:6px;align-items:center;white-space:nowrap}
+.rc .rn{font:800 10px Inter,sans-serif;min-width:16px;height:16px;border-radius:50%;border:1.5px solid currentColor;display:inline-flex;align-items:center;justify-content:center}
+.rc .ro{font:500 10.5px/1.3 Inter,sans-serif;margin-top:3px;display:none}
+.rc.done{background:#14224A;color:#C9D3EA}
+.rc.done .rn{background:#4a5a88;border-color:#4a5a88;color:#030B24}
+.rc.done .ro{display:block;color:#9AA6C0}
+.rc.cur{background:#F22F46;color:#fff;flex-grow:1.8}
+.rc.cur .rn{background:#fff;border-color:#fff;color:#F22F46}
+.rc.cur .ro{display:block;color:#fff}
+.rc:hover:not(.cur){background:#1B2D5E;color:#fff}
+.insp{display:grid;grid-template-columns:1.25fr 1.3fr .95fr;gap:12px;margin-bottom:8px}
+.box{background:#0F1936;border:1px solid #243564;border-radius:10px;padding:10px 14px;min-height:132px}
+.box.cap{border-left:3px solid #F22F46}
+.bh{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:#9AA6C0;font-weight:700;margin-bottom:8px}
+.cap .ttl{font-weight:700;font-size:15px;display:flex;gap:10px;align-items:center}
+.cap .num{font-weight:800;font-size:12px;color:#030B24;background:#F2F5FB;border-radius:50%;min-width:24px;height:24px;display:flex;align-items:center;justify-content:center}
+.cap .txt{font-size:13px;color:#9AA6C0;margin-top:8px}
+.hint{color:#9AA6C0;font-size:13px}
+pre{font:11.5px/1.55 ui-monospace,Menlo,monospace;color:#CFE3FF;white-space:pre-wrap;word-break:break-word;max-height:210px;overflow:auto}
+.sr{display:grid;grid-template-columns:96px 1fr;gap:8px;padding:4px 0;border-top:1px solid #1B2850;font-size:12px}
+.sr:first-of-type{border-top:0}
+.sr b{color:#9AA6C0;font-weight:600}
+.sr span.flash{animation:fl 1.2s}
+@keyframes fl{0%{background:rgba(242,47,70,.5)}100%{background:transparent}}
+
+/* Diagram highlighting while a walk-through runs */
+#arch.flowing .n,#arch.flowing .e{opacity:.13;transition:opacity .25s}
+#diagram{padding-bottom:4px}
+#diagram .legend{margin-left:14px}
+#arch.flowing .n.on,#arch.flowing .e.on{opacity:1}
+#arch.flowing .n.on>rect:first-of-type{filter:drop-shadow(0 0 8px rgba(242,47,70,.55))}
+#arch.flowing .e.on polyline.line{stroke-width:2.8;stroke-dasharray:9 7;animation:flow 0.9s linear infinite}
+#arch.flowing .e.on.rev polyline.line{animation-direction:reverse}
+@keyframes flow{to{stroke-dashoffset:-32}}
+.pill.on rect{fill:#F22F46!important;stroke:#F22F46!important}
+.pill.on text{fill:#fff!important}
+
+body.static .stick,body.static .howto{display:none}
+</style></head>
+<body><div class="wrap">
+<div class="eyebrow">Twilio · Consumer AI agents</div>
+<h1>An AI agent that calls businesses on a person's behalf</h1>
+<p class="sub">Your AI platform onboards a user, picks the caller ID for each call, and places it through this app. Every call runs in a Twilio conference: the business, the AI (through ConversationRelay), and, when needed, the user bridged in. This app holds the routing, the caller-ID inventory and the audit trail; your LLM plugs in as the brain.</p>
+
+<div class="stick"><div class="ctl">
+  <div class="seg" role="radiogroup" aria-label="Walk-through"><span class="seglbl">Walk through</span><span id="flowbtns"></span></div>
+  <span class="sep"></span>
+  <button id="prev">◀ Prev</button><button id="next">Next ▶</button><button id="reset">Reset</button>
+  <div class="dots" id="dots"></div>
+</div>
+<div class="rib" id="rib"></div>
+<div class="insp">
+  <div class="box cap" id="cap"></div>
+  <div class="box"><div class="bh">What's sent</div><pre id="pay">—</pre></div>
+  <div class="box"><div class="bh">State</div><div id="state"></div></div>
+</div></div>
+
+<div id="diagram"><div class="panel"><svg id="arch" viewBox="0 44 1640 926" role="img" aria-label="Architecture diagram"></svg></div>
+<div class="legend">
+  <span><i style="border-color:#9AA6C0"></i>Phone audio</span>
+  <span><i style="border-color:#F22F46"></i>Twilio webhooks and REST calls</span>
+  <span><i style="border-color:#6BA6FF"></i>ConversationRelay text (speech in, reply out)</span>
+  <span><i style="border-color:#34C3E8"></i>Your platform's API calls</span>
+  <span><i class="dash" style="border-color:#34C3E8"></i>Tools your LLM calls (plug in)</span>
+</div></div>
+<p class="howto hint" style="margin-top:14px">Pick a walk-through above. The parts of the system involved in each step light up, and the boxes show what's sent and what changes. Use Next and Prev, or click a dot to jump.</p>
+</div>
+
+<script>
+// ---------------------------------------------------------------------------
+// Layout. x/y/w/h in viewBox units (1640 x 990).
+// ---------------------------------------------------------------------------
+const C = { red: '#F22F46', grey: '#9AA6C0', blue: '#6BA6FF', cyan: '#34C3E8', orange: '#F28C28', ink: '#F2F5FB', dim: '#9AA6C0', card: '#0D1735', line: '#243564' };
+
+const ZONES = [
+  { x: 18, y: 58, w: 232, h: 846, label: 'On the phone', color: '#4A5A88' },
+  { x: 272, y: 58, w: 578, h: 846, label: 'Twilio platform', color: C.red },
+  { x: 942, y: 58, w: 420, h: 846, label: 'This app · TAC server', color: C.orange },
+  { x: 1384, y: 58, w: 238, h: 846, label: 'Your platform', color: C.cyan },
+];
+
+const BARS = [
+  { x: 290, w: 542, label: 'Twilio provides these services', fill: C.red, ink: '#fff' },
+  { x: 960, w: 384, label: 'This blueprint provides these', fill: C.orange, ink: '#1B1203' },
+  { x: 1402, w: 202, label: 'You bring these', fill: C.cyan, ink: '#03202B' },
+];
+
+// Icon paths (24x24, stroke).
+const ICON = {
+  phone: 'M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z',
+  user: 'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M12 3a4 4 0 1 0 0 8a4 4 0 1 0 0-8z',
+  building: 'M3 21h18 M5 21V7l8-4v18 M19 21V11l-6-4 M9 9v.01 M9 12v.01 M9 15v.01 M9 18v.01',
+  shield: 'M12 22s8-4 8-10V5l-8-3-4 1.5L4 5v7c0 6 8 10 8 10z M9 12l2 2 4-4',
+  hash: 'M4 9h16 M4 15h16 M10 3L8 21 M16 3l-2 18',
+  users: 'M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2 M9 3a4 4 0 1 0 0 8a4 4 0 1 0 0-8z M23 21v-2a4 4 0 0 0-3-3.87 M16 3.13a4 4 0 0 1 0 7.75',
+  mic: 'M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z M19 10v2a7 7 0 0 1-14 0v-2 M12 19v4 M8 23h8',
+  badge: 'M9 12l2 2 4-4 M12 2l2.4 2.2 3.2-.4.6 3.2 2.8 1.6-1.4 2.9 1.4 2.9-2.8 1.6-.6 3.2-3.2-.4L12 22l-2.4-2.2-3.2.4-.6-3.2L3 15.4l1.4-2.9L3 9.6l2.8-1.6.6-3.2 3.2.4z',
+  server: 'M2 3h20v8H2z M2 13h20v8H2z M6 7h.01 M6 17h.01',
+  route: 'M6 19a2 2 0 1 0 0-4a2 2 0 1 0 0 4z M18 9a2 2 0 1 0 0-4a2 2 0 1 0 0 4z M6 15V9a4 4 0 0 1 4-4h6 M18 9v6a4 4 0 0 1-4 4H8',
+  bot: 'M12 8V4H8 M4 8h16v12H4z M2 14h2 M20 14h2 M15 13v2 M9 13v2',
+  db: 'M12 2c4.97 0 9 1.34 9 3s-4.03 3-9 3-9-1.34-9-3 4.03-3 9-3z M21 12c0 1.66-4 3-9 3s-9-1.34-9-3 M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5',
+  spark: 'M12 3l1.9 5.8L20 10l-6.1 1.9L12 18l-1.9-6.1L4 10l6.1-1.2z M19 3v4 M17 5h4',
+};
+
+const NODES = [
+  // On the phone
+  { id: 'business', x: 54, y: 270, w: 166, h: 120, icon: 'building', eyebrow: 'The far end', title: 'Business', desc: ['Called by the AI. Can', 'call the number back', 'later.'] },
+  { id: 'consumer', x: 54, y: 450, w: 166, h: 150, icon: 'user', eyebrow: 'Primary user', title: 'Consumer', desc: ['The person the AI acts', 'for. Onboarded with an', 'OTP; bridged into a call', 'on request.'] },
+
+  // Twilio
+  { id: 'checks', x: 290, y: 104, w: 542, h: 141, icon: 'shield', eyebrow: 'Onboarding checks', title: 'Verify + Lookup', boxes: [
+      { x: 306, y: 168, w: 250, title: 'Verify', desc: 'OTP by SMS or call: proves possession' },
+      { x: 568, y: 168, w: 250, title: 'Lookup', desc: 'Line type; optional SIM swap + identity' } ] },
+  { id: 'voice', x: 290, y: 270, w: 542, h: 110, icon: 'hash', eyebrow: 'Programmable Voice', title: 'Phone numbers', desc: ['Main number · leased pool (scenario 2) · one-way pool (3) · dedicated (4).', 'Every number answers on this app\'s /twiml.'] },
+  { id: 'conf', x: 290, y: 410, w: 542, h: 150, icon: 'users', eyebrow: 'Every call', title: 'Conference', desc: ['Named after the business leg\'s CallSid. Anyone hanging up ends it,', 'unless the AI leaves with leave_call.'],
+    pills: [ { id: 'p-biz', x: 306, y: 512, w: 164, t: 'business · customer' }, { id: 'p-ai', x: 480, y: 512, w: 164, t: 'AI · ai-agent' }, { id: 'p-user', x: 654, y: 512, w: 164, t: 'consumer · primary-user' } ] },
+  { id: 'cr', x: 290, y: 590, w: 542, h: 120, icon: 'mic', eyebrow: 'Voice front end', title: 'ConversationRelay', desc: ['The AI\'s leg, via the TwiML App. Speech to text in, text to speech out', '(ElevenLabs voice). One WebSocket session per call.'] },
+  { id: 'callerid', x: 290, y: 740, w: 542, h: 110, icon: 'badge', eyebrow: 'Scenario 1 · on behalf of', title: 'Verified caller IDs', desc: ['The user\'s own number, verified on the account with a one-time call,', 'so calls can show it. Removed automatically when it expires.'] },
+
+  // This app
+  { id: 'api', x: 960, y: 104, w: 384, h: 236, icon: 'server', eyebrow: 'REST API · bearer DASHBOARD_API_KEY', title: 'Platform API', desc: ['validate-authority → pool selectors → audit'],
+    pills: [ { id: 'r-onboard', y: 192, t: '/onboarding/*' }, { id: 'r-select', y: 220, t: '/caller-id/selection' }, { id: 'r-call', y: 248, t: '/functions/place-outbound-call' }, { id: 'r-release', y: 276, t: '/caller-id/release' }, { id: 'r-prov', y: 304, t: '/provisioning/*' } ] },
+  { id: 'hooks', x: 960, y: 355, w: 384, h: 170, icon: 'route', eyebrow: 'Twilio webhooks · signature checked', title: 'Call routing',
+    pills: [ { id: 'r-twiml', y: 410, t: '/twiml · who is this call for?' }, { id: 'r-status', y: 438, t: '/conference/status' }, { id: 'r-agent', y: 466, t: '/conference/agent-twiml' }, { id: 'r-ws', y: 494, t: '/ws · ConversationRelay session' } ] },
+  { id: 'agent', x: 960, y: 540, w: 384, h: 168, icon: 'bot', eyebrow: 'Agent · onMessageReady', title: 'Agent + tools', desc: ['Placeholder reply until your LLM is plugged in.'],
+    pills: [ { id: 't-bridge', y: 618, t: 'bridge_primary_user' }, { id: 't-end', y: 646, t: 'end_call' }, { id: 't-leave', y: 674, t: 'leave_call' } ] },
+  { id: 'db', x: 960, y: 724, w: 384, h: 126, icon: 'db', eyebrow: 'State', title: 'SQLite + call cache', desc: ['Users and checks · pools, leases, dedicated numbers', '· caller-ID selections (audit) · call attempts · events'] },
+
+  // Your platform
+  { id: 'llm', x: 1402, y: 104, w: 202, h: 176, icon: 'spark', accent: '#2BD4A0', eyebrow: 'Bring your own', title: 'AI platform', desc: ['Your app + LLM.', 'Onboards users, picks', 'caller IDs, places calls,', 'decides when to use', 'the tools.'] },
+  { id: 'yours', x: 1402, y: 320, w: 202, h: 214, dashed: true, eyebrow: 'Stays in your code', list: ['Prompts and the LLM', 'Tool-calling logic', 'User approvals in your app', 'AI disclosure + consent', 'Your access policy', '(setAuthorityPolicy)'] },
+];
+
+// Edges: points are a polyline; the arrow is drawn at the last point (and the first, if both).
+const EDGES = [
+  { id: 'e-otp', color: C.grey, pts: [290, 196, 30, 196, 30, 525, 54, 525], label: 'OTP code', lx: 160, ly: 188 },
+  { id: 'e-biz', color: C.grey, both: true, pts: [220, 325, 290, 325], label: 'PSTN', lx: 255, ly: 317 },
+  { id: 'e-user', color: C.grey, both: true, pts: [220, 500, 290, 500], label: 'bridged', lx: 255, ly: 492 },
+  { id: 'e-verifycall', color: C.grey, pts: [290, 795, 255, 795, 255, 575, 220, 575], label: ['verification', 'call (once)'], lx: 247, ly: 690, anchor: 'end' },
+  { id: 'e-dial', color: C.red, pts: [561, 380, 561, 410], label: '<Dial><Conference>', lx: 620, ly: 399 },
+  { id: 'e-aileg', color: C.red, both: true, pts: [561, 560, 561, 590], label: 'AI leg (TwiML App)', lx: 620, ly: 579 },
+  { id: 'e-checks', color: C.red, pts: [960, 176, 832, 176], label: 'Verify · Lookup', lx: 896, ly: 168 },
+  { id: 'e-place', color: C.red, pts: [960, 252, 870, 252, 870, 292, 832, 292], label: 'calls.create', lx: 915, ly: 244 },
+  { id: 'e-twiml', color: C.red, pts: [832, 330, 930, 330, 930, 422, 960, 422], label: 'POST /twiml', lx: 881, ly: 322 },
+  { id: 'e-status', color: C.red, both: true, pts: [832, 470, 915, 470, 915, 450, 960, 450], label: ['conference events', '+ participants'], lx: 884, ly: 488 },
+  { id: 'e-ws', color: C.blue, both: true, pts: [832, 652, 960, 652], label: 'prompt ⇄ text', lx: 896, ly: 644, below: { text: 'onMessageReady', ly: 669 } },
+  { id: 'e-api', color: C.cyan, pts: [1402, 176, 1344, 176], label: 'REST', lx: 1373, ly: 168 },
+  { id: 'e-tools', color: C.cyan, dashed: true, both: true, pts: [1402, 258, 1374, 258, 1374, 632, 1344, 632], label: 'tools', lx: 1388, ly: 290 },
+];
+
+const FLOWS = {
+  onboard: { label: 'Onboard a user', steps: [
+    { o: 'User record created', s: 'Request', t: 'Your platform onboards the user', d: 'Your app sends the user\'s number and the tier. <code>caller-id-only</code> is all you need to place calls.',
+      on: ['llm', 'api', 'e-api', 'r-onboard'], pay: 'POST /onboarding/new-user\n{ "externalCustomerId": "cust_123",\n  "phoneNumber": "+13125550123",\n  "tier": "caller-id-only",\n  "termsVersion": "v1",\n  "termsAcceptedAt": "2026-11-20T17:00:00Z",\n  "otpChannel": "sms" }', st: { user: 'Onboarding', otp: '—' } },
+    { o: 'Line type known, code sent', s: 'Checks', t: 'Lookup and Verify run', d: 'One Lookup request gets the line type (plus SIM swap and identity match on the SIM swap tier). Verify sends a one-time code.',
+      on: ['api', 'checks', 'e-checks', 'r-onboard'], pay: 'lookups.v2.phoneNumbers(+1312...).fetch({\n  fields: "line_type_intelligence" })\n-> { type: "mobile", carrier: "Verizon" }\n\nverify.v2.services(VA...).verifications.create({\n  to: "+1312...", channel: "sms" })', st: { otp: 'Pending', lookup: 'Line type: mobile' } },
+    { o: 'Code on the user\'s phone', s: 'Code', t: 'The user receives the code', d: '"Your &lt;brand&gt; verification code is 123456." The brand is the Verify Service name set up by <code>npm run setup</code>.',
+      on: ['checks', 'consumer', 'e-otp'], pay: 'SMS to +1312...\n"Your Acme AI verification code is 482910.\n Don\'t share this code with anyone."', st: { otp: 'Sent' } },
+    { o: 'Possession approved', s: 'Verify', t: 'Your platform submits the code', d: 'The user types the code into your app. Possession becomes <code>approved</code> and the record is valid for 90 days.',
+      on: ['llm', 'api', 'e-api', 'r-onboard', 'db', 'checks', 'e-checks'], pay: 'POST /onboarding/verify-otp\n{ "externalCustomerId": "cust_123", "code": "482910" }\n-> { "user": { "checks": { "possession": { "status": "approved" } } } }', st: { otp: 'Approved', user: 'Onboarded (90 days)' } },
+  ] },
+  outbound: { label: 'AI calls a business', steps: [
+    { o: 'Number leased for 2 hours', s: 'Select', t: 'Pick a caller ID', d: 'Scenario 2 (business two-way with proxy): <code>validate-authority</code> checks the user is onboarded, then a number is leased to this user for this business. The decision is audited.',
+      on: ['llm', 'api', 'e-api', 'r-select', 'db'], pay: 'POST /caller-id/selection\n{ "type": "business-with-proxy",\n  "externalCustomerId": "cust_123",\n  "destination": "+18005550199",\n  "leaseTtlSeconds": 7200,\n  "purpose": "quote for gutter cleaning" }\n-> 201 { "selectionId": "CS...", "callerId": "+1559..." }', st: { call: 'Not started', callerid: 'Leased +1559... (2h)' } },
+    { o: 'Business phone ringing', s: 'Dial', t: 'Place the call', d: 'The caller ID always comes from the selection. Twilio dials the business; every attempt is audited.',
+      on: ['llm', 'api', 'e-api', 'r-call', 'e-place', 'voice', 'e-biz', 'business'], pay: 'POST /functions/place-outbound-call\n{ "selectionId": "CS...", "to": "+18005550199",\n  "params": { "welcomeGreeting": "" } }\n\ncalls.create({ from: "+1559...", to: "+1800...",\n  url: "/twiml?selectionId=CS...&welcomeGreeting=" })', st: { call: 'Ringing' } },
+    { o: 'Business in the conference', s: 'Answer', t: 'The business answers', d: '<code>/twiml</code> works out who the call is for from the selection, then puts the business leg into a conference named after its CallSid.',
+      on: ['voice', 'e-twiml', 'hooks', 'r-twiml', 'e-dial', 'conf', 'p-biz', 'db'], pay: 'POST /twiml?selectionId=CS...\n-> <Response><Dial>\n     <Conference endConferenceOnExit="true">CA...</Conference>\n   </Dial></Response>', st: { call: 'In conference', agent: 'Joining' } },
+    { o: 'ConversationRelay connected', s: 'AI joins', t: 'The AI joins through the TwiML App', d: 'On the business joining, the app adds the AI as a participant. Its TwiML App leg loads <code>/conference/agent-twiml</code> and starts ConversationRelay.',
+      on: ['conf', 'e-status', 'hooks', 'r-status', 'r-agent', 'p-ai', 'e-aileg', 'cr'], pay: 'conferences(CF...).participants.create({\n  to: "app:AP...?conferenceName=CA...",\n  label: "ai-agent", endConferenceOnExit: true })\n\n<Connect action="/conference/agent-relay-ended">\n  <ConversationRelay url="wss://.../ws" welcomeGreeting=""/>\n</Connect>', st: { agent: 'On the call' } },
+    { o: 'AI and business talking', s: 'Talk', t: 'The conversation', d: 'The business speaks; ConversationRelay sends text to the agent and speaks the reply. With a blank greeting the AI waits for the business to talk first.',
+      on: ['business', 'e-biz', 'voice', 'conf', 'p-biz', 'p-ai', 'e-aileg', 'cr', 'e-ws', 'hooks', 'r-ws', 'agent', 'llm', 'e-tools'], pay: '-> { "type": "prompt", "voicePrompt": "Hi, how can I help?" }\n<- { "type": "text", "token": "Hello, I\'m an AI assistant calling\n      on behalf of a customer about a quote...", "last": true }', st: { call: 'Talking' } },
+  ] },
+  callback: { label: 'Business calls back', steps: [
+    { o: 'Call reaches /twiml', s: 'Dial in', t: 'The business calls the leased number back', d: 'Later, the business returns the call to the number it saw.',
+      on: ['business', 'e-biz', 'voice', 'e-twiml', 'hooks', 'r-twiml'], pay: 'Inbound call\n  From: +18005550199  (the business)\n  To:   +1559...       (the leased number)', st: { call: 'Ringing in', callerid: 'Lease still active' } },
+    { o: 'Matched to cust_123', s: 'Route', t: 'Match the lease', d: 'The pair (number dialled, caller) finds the lease, and from it the customer and the call\'s purpose. No match, or a one-way number, hears the shared-number message instead.',
+      on: ['hooks', 'r-twiml', 'db'], pay: 'lease = (pool +1559..., business +1800...)\n-> customer cust_123, purpose "quote for gutter cleaning"\n\nno match -> <Say>You\'ve reached an AI Agent, this is a shared\n  number, please call back the consumer\'s direct number...</Say>', st: { call: 'Routed to cust_123\'s agent' } },
+    { o: 'Agent greets in context', s: 'Answer', t: 'The customer\'s agent answers', d: 'Same conference flow as an outbound call. The AI greets with the inbound greeting stored on the lease.',
+      on: ['e-dial', 'conf', 'p-biz', 'p-ai', 'e-aileg', 'cr', 'e-ws', 'agent', 'r-ws'], pay: '<ConversationRelay welcomeGreeting="Hello, you\'ve reached an AI Agent\n  acting on behalf of a consumer, how can I help you?"/>', st: { call: 'Talking', agent: 'On the call' } },
+  ] },
+  bridge: { label: 'Bridge the user in, then leave', steps: [
+    { o: 'bridge_primary_user called', s: 'Ask', t: 'The business asks for the person', d: '"Can I speak to the customer directly?" Your LLM decides to call <code>bridge_primary_user</code>. (The demo matches the phrase instead.)',
+      on: ['business', 'e-biz', 'conf', 'cr', 'e-ws', 'agent', 't-bridge', 'llm', 'e-tools'], pay: '-> { "type": "prompt", "voicePrompt": "Can I speak to the customer directly?" }\ntool_use bridge_primary_user { "conferenceName": "CA..." }', st: { user: 'Not on the call' } },
+    { o: 'Consumer\'s phone ringing', s: 'Dial user', t: 'Dial the consumer into the conference', d: 'The number to dial and the caller ID shown come from the server (the lease, here), never from the tool call.',
+      on: ['agent', 't-bridge', 'hooks', 'e-status', 'conf', 'p-user', 'e-user', 'consumer'], pay: 'conferences(CF...).participants.create({\n  from: "+1559...", to: "+1312...",\n  label: "primary-user", endConferenceOnExit: true })\n\n<- "Of course. I\'m calling them now..."', st: { user: 'Ringing' } },
+    { o: 'Three people on the call', s: 'Joined', t: 'The consumer answers', d: 'Their leg joins the conference. Your LLM (or the demo) now calls <code>leave_call</code>.',
+      on: ['consumer', 'e-user', 'conf', 'p-user', 'e-status', 'hooks', 'r-status', 'agent', 't-leave'], pay: 'POST /conference/status\n  StatusCallbackEvent=participant-join\n  ParticipantLabel=primary-user', st: { user: 'On the call' } },
+    { o: 'AI gone, the two keep talking', s: 'Leave', t: 'The AI hands over and leaves', d: 'It turns off its own end-on-exit, says goodbye, and ends its ConversationRelay session gracefully. The business and consumer keep talking.',
+      on: ['agent', 't-leave', 'hooks', 'e-status', 'conf', 'p-ai', 'cr', 'e-ws', 'r-ws'], pay: 'participants(CA-ai).update({ endConferenceOnExit: false })\n\n<- { "type": "text", "token": "Now connecting you with the original\n      consumer, I\'ll leave you to it, goodbye.", "last": true }\n<- { "type": "end", "handoffData": "{\\"reason\\":\\"leave_call\\"}" }', st: { agent: 'Left the call', call: 'Business + consumer' } },
+  ] },
+};
+
+const STATE_ROWS = [['call', 'Call'], ['callerid', 'Caller ID'], ['agent', 'AI agent'], ['user', 'Consumer'], ['otp', 'OTP'], ['lookup', 'Lookup']];
+const INIT = { call: 'No call yet', callerid: '—', agent: '—', user: '—', otp: '—', lookup: '—' };
+
+// ---------------------------------------------------------------------------
+// Render the SVG
+// ---------------------------------------------------------------------------
+const NS = 'http://www.w3.org/2000/svg';
+const svg = document.getElementById('arch');
+const el = (tag, attrs = {}, parent = svg) => {
+  const e = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  parent.appendChild(e);
+  return e;
+};
+const text = (parent, x, y, str, attrs = {}) => { const t = el('text', { x, y, ...attrs }, parent); t.textContent = str; return t; };
+
+const defs = el('defs');
+for (const [name, color] of Object.entries({ red: C.red, grey: C.grey, blue: C.blue, cyan: C.cyan })) {
+  const m = el('marker', { id: `a-${name}`, viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: 'auto-start-reverse' }, defs);
+  el('path', { d: 'M0 0L10 5L0 10z', fill: color }, m);
+}
+const markerFor = (color) => `url(#a-${Object.entries(C).find(([, c]) => c === color)?.[0] ?? 'grey'})`;
+
+for (const z of ZONES) {
+  el('rect', { x: z.x, y: z.y, width: z.w, height: z.h, rx: 14, fill: '#071233', stroke: z.color, 'stroke-opacity': 0.55, 'stroke-width': 1.5 });
+  text(svg, z.x + 18, z.y + 30, z.label.toUpperCase(), { fill: z.color === '#4A5A88' ? '#C9D3EA' : z.color, 'font-size': 13, 'font-weight': 700, 'letter-spacing': '2.4' });
+}
+for (const b of BARS) {
+  el('rect', { x: b.x, y: 920, width: b.w, height: 34, rx: 6, fill: b.fill });
+  text(svg, b.x + b.w / 2, 942, b.label.toUpperCase(), { fill: b.ink, 'font-size': 12, 'font-weight': 700, 'letter-spacing': '2.2', 'text-anchor': 'middle' });
+}
+
+// Edges first, so cards sit on top.
+for (const e of EDGES) {
+  const g = el('g', { class: 'e', id: e.id });
+  const pts = [];
+  for (let i = 0; i < e.pts.length; i += 2) pts.push(`${e.pts[i]},${e.pts[i + 1]}`);
+  el('polyline', { class: 'line', points: pts.join(' '), fill: 'none', stroke: e.color, 'stroke-width': 1.8, 'stroke-dasharray': e.dashed ? '6 5' : 'none',
+    'marker-end': markerFor(e.color), ...(e.both && { 'marker-start': markerFor(e.color) }) }, g);
+  e.group = g;
+}
+
+// Edge labels, drawn after the cards so they're never hidden. Same <g> class as
+// the edge, so they dim and light up with it.
+function drawLabels() {
+  for (const e of EDGES) {
+    const lg = el('g', { class: 'e', id: `${e.id}-label` });
+    const lines = Array.isArray(e.label) ? e.label : [e.label];
+    const draw = (str, y) => {
+      const t = text(lg, e.lx, y, str, { fill: C.ink, 'font-size': 11.5, 'font-weight': 600, 'text-anchor': e.anchor ?? 'middle' });
+      t.setAttribute('paint-order', 'stroke'); t.setAttribute('stroke', '#071233'); t.setAttribute('stroke-width', 5);
+    };
+    lines.forEach((line, i) => draw(line, e.ly + i * 14));
+    // A second label on the other side of the line (e.g. what it connects to).
+    if (e.below) draw(e.below.text, e.below.ly);
+  }
+}
+
+for (const n of NODES) {
+  const g = el('g', { class: 'n', id: n.id });
+  const accent = n.accent ?? (n.dashed ? '#4A5A88' : ZONES.find((z) => n.x >= z.x && n.x < z.x + z.w).color);
+  el('rect', { x: n.x, y: n.y, width: n.w, height: n.h, rx: 10, fill: n.dashed ? 'none' : C.card, stroke: accent, 'stroke-width': n.accent ? 2.2 : 1.6, 'stroke-dasharray': n.dashed ? '5 5' : 'none' }, g);
+  let tx = n.x + 16;
+  if (n.eyebrow) text(g, tx, n.y + 22, n.eyebrow.toUpperCase(), { fill: n.accent ?? (n.dashed ? '#C9D3EA' : accent === '#4A5A88' ? '#C9D3EA' : accent), 'font-size': 10, 'font-weight': 700, 'letter-spacing': '1.6' });
+  if (n.title) {
+    if (n.icon) {
+      const ig = el('g', { transform: `translate(${tx} ${n.y + 31}) scale(0.78)` }, g);
+      el('path', { d: ICON[n.icon], fill: 'none', stroke: n.accent ?? (accent === '#4A5A88' ? '#C9D3EA' : accent), 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, ig);
+      tx += 26;
+    }
+    text(g, tx, n.y + 46, n.title, { fill: C.ink, 'font-size': 16, 'font-weight': 700 });
+  }
+  (n.desc ?? []).forEach((line, i) => text(g, n.x + 16, n.y + 70 + i * 17, line, { fill: C.dim, 'font-size': 12.5 }));
+  (n.list ?? []).forEach((line, i) => text(g, n.x + 16, n.y + 46 + i * 22, (line.startsWith('(') ? '   ' : '· ') + line, { fill: C.dim, 'font-size': 12.5 }));
+  for (const b of n.boxes ?? []) {
+    el('rect', { x: b.x, y: b.y, width: b.w, height: 62, rx: 8, fill: '#0A1330', stroke: accent, 'stroke-opacity': 0.7 }, g);
+    text(g, b.x + 14, b.y + 24, b.title, { fill: C.ink, 'font-size': 14, 'font-weight': 700 });
+    text(g, b.x + 14, b.y + 45, b.desc, { fill: C.dim, 'font-size': 12 });
+  }
+  for (const p of n.pills ?? []) {
+    const pw = p.w ?? n.w - 32, px = p.x ?? n.x + 16;
+    const pg = el('g', { class: 'pill', id: p.id }, g);
+    el('rect', { x: px, y: p.y, width: pw, height: 24, rx: 12, fill: '#0A1330', stroke: accent, 'stroke-opacity': 0.9 }, pg);
+    text(pg, px + pw / 2, p.y + 16.5, p.t, { fill: C.ink, 'font-size': 12, 'font-weight': 600, 'text-anchor': 'middle' });
+  }
+}
+
+drawLabels();
+
+// ---------------------------------------------------------------------------
+// Walk-throughs
+// ---------------------------------------------------------------------------
+if (location.hash === '#static') document.body.classList.add('static');
+
+let flow = null, step = -1, state = { ...INIT };
+const $ = (id) => document.getElementById(id);
+const btns = $('flowbtns');
+for (const [key, f] of Object.entries(FLOWS)) {
+  const b = document.createElement('button'); b.textContent = f.label; b.dataset.flow = key;
+  b.onclick = () => start(key); btns.appendChild(b);
+}
+$('prev').onclick = () => go(step - 1);
+$('next').onclick = () => go(step + 1);
+$('reset').onclick = () => { flow = null; step = -1; state = { ...INIT }; render(); };
+
+function start(key) { flow = key; step = -1; state = { ...INIT }; go(0); }
+function go(i) {
+  if (!flow) return;
+  const steps = FLOWS[flow].steps;
+  if (i < 0 || i >= steps.length) return;
+  // Replay state from the start so jumping backwards stays consistent.
+  state = { ...INIT };
+  for (let k = 0; k <= i; k++) Object.assign(state, steps[k].st ?? {});
+  step = i;
+  render();
+}
+
+function render() {
+  document.querySelectorAll('#flowbtns button').forEach((b) => b.classList.toggle('on', b.dataset.flow === flow));
+  const s = flow ? FLOWS[flow].steps[step] : null;
+  svg.classList.toggle('flowing', !!s);
+  document.querySelectorAll('#arch .n, #arch .e, #arch .pill').forEach((x) => x.classList.remove('on'));
+  if (s) {
+    for (const id of s.on) {
+      const target = document.getElementById(id);
+      if (!target) continue;
+      target.classList.add('on');
+      target.closest('.n')?.classList.add('on');
+      document.getElementById(`${id}-label`)?.classList.add('on');
+    }
+  }
+  $('cap').innerHTML = s
+    ? `<div class="bh">${FLOWS[flow].label} · step ${step + 1} of ${FLOWS[flow].steps.length}</div><div class="ttl"><span class="num">${step + 1}</span>${s.t}</div><div class="txt">${s.d}</div>`
+    : '<div class="bh">How it works</div><div class="hint">Pick a walk-through above to see a request move through the system one step at a time.</div>';
+  $('pay').textContent = s?.pay ?? '—';
+  const prevState = $('state').dataset.snap ? JSON.parse($('state').dataset.snap) : {};
+  $('state').innerHTML = STATE_ROWS.map(([k, label]) => `<div class="sr"><b>${label}</b><span class="${prevState[k] !== undefined && prevState[k] !== state[k] ? 'flash' : ''}">${state[k]}</span></div>`).join('');
+  $('state').dataset.snap = JSON.stringify(state);
+  $('prev').disabled = !s || step === 0;
+  $('next').disabled = !s || step === FLOWS[flow].steps.length - 1;
+  $('rib').innerHTML = flow
+    ? FLOWS[flow].steps.map((st, i) => `<div class="rc ${i < step ? 'done' : i === step ? 'cur' : ''}" data-i="${i}" title="${st.t}">
+        <div class="rs"><span class="rn">${i + 1}</span>${st.s}</div><div class="ro">${st.o}</div></div>`).join('')
+    : '';
+  $('rib').querySelectorAll('.rc').forEach((c) => (c.onclick = () => go(Number(c.dataset.i))));
+  $('dots').innerHTML = '';
+  if (flow) FLOWS[flow].steps.forEach((st, i) => {
+    const d = document.createElement('button'); d.title = st.s;
+    d.className = i < step ? 'done' : i === step ? 'cur' : ''; d.onclick = () => go(i); $('dots').appendChild(d);
+  });
+}
+document.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') go(step + 1); if (e.key === 'ArrowLeft') go(step - 1); });
+render();
+</script>
+</body></html>

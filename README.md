@@ -20,25 +20,9 @@ The AI's "brain" is a placeholder: it replies with a fixed message saying it isn
 
 ## How the pieces fit together
 
-```
-              ┌──────────────────────── your AI platform ────────────────────────┐
-              │  1. onboard the user      2. pick a caller ID     3. place call  │
-              └──────┬────────────────────────────┬─────────────────────┬────────┘
-                     ▼                            ▼                     ▼
-             /onboarding/*              /caller-id/selection   /functions/place-outbound-call
-            (OTP, Lookup checks)      (validate-authority →            │
-                     │                   pick from a pool)              │
-                     ▼                            │                     ▼
-            ┌──────────────── SQLite ────────────────┐       Twilio dials the business
-            │ onboarding_users · pools · leases ·     │                │
-            │ dedicated numbers · audit trail         │◄──── /twiml: who is this call for?
-            └─────────────────────────────────────────┘                │
-                                                                       ▼
-                                                     Conference ◄── AI agent (ConversationRelay)
-                                                         ▲                │
-                                     business calls back ┘                └─► bridge the user in
-                                     the leased number                      (/functions/bridge-primary-user)
-```
+[![Architecture: the business and consumer on the phone, Twilio (Verify, Lookup, numbers, conference, ConversationRelay), this app (platform API, call routing, agent tools, state) and your platform (AI platform, dashboard)](docs/diagrams/architecture-overview.png)](docs/diagrams/architecture-interactive.html)
+
+**Interactive version:** [docs/diagrams/architecture-interactive.html](docs/diagrams/architecture-interactive.html) walks through onboarding a user, an outbound call, a business calling back, and bridging the user in, one step at a time: what lights up, what's sent, and what changes. Open it in a browser from your clone (GitHub only shows the HTML source).
 
 1. **Onboard:** your platform onboards the user once, and the check results are stored against an `externalCustomerId`.
 2. **Pick a caller ID:** before a call, the AI asks `/caller-id/selection`.
