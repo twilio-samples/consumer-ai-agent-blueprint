@@ -2,7 +2,9 @@
  * Read-only queries for the dashboard. Kept out of the product repositories
  * (src/db/*) because they're reporting views, not domain operations.
  */
+import { selections } from '../../../db/caller-id-inventory.js';
 import { getDb } from '../../../db/index.js';
+import { selectionUsability, type SelectionExpiryOptions } from '../../caller-id/.utils/selection-expiry.js';
 
 const db = () => getDb();
 const count = (sql: string, ...args: (string | number | null)[]) =>
@@ -90,25 +92,25 @@ export function activeHoldingsFor(externalCustomerId: string) {
 }
 
 /**
- * Granted selections still usable for placing calls (within the selection max age).
- * `expires_at` is when place-outbound-call stops accepting the selection.
+ * Granted selections still usable for placing calls. `expires_at` is when
+ * place-outbound-call stops accepting the selection (see selection-expiry.ts).
  */
-export function activeSelectionsFor(externalCustomerId: string, maxAgeSeconds: number) {
-  const since = new Date(Date.now() - maxAgeSeconds * 1000).toISOString();
+export function activeSelectionsFor(externalCustomerId: string, options: SelectionExpiryOptions) {
   const rows = db()
     .prepare(
       `SELECT s.selection_id, s.type, s.destination, s.caller_id, s.lease_id, s.created_at,
               s.outbound_greeting, s.inbound_greeting,
               (SELECT COUNT(*) FROM outbound_call_attempts a WHERE a.selection_id = s.selection_id AND a.outcome = 'placed') AS calls_placed
        FROM caller_id_selections s
-       WHERE s.external_customer_id = ? AND s.outcome = 'granted' AND s.revoked_at IS NULL AND s.created_at >= ?
+       WHERE s.external_customer_id = ? AND s.outcome = 'granted' AND s.revoked_at IS NULL AND s.caller_id IS NOT NULL
        ORDER BY s.created_at DESC`,
     )
-    .all(externalCustomerId, since) as { created_at: string }[];
-  return rows.map((r) => ({
-    ...r,
-    expires_at: new Date(new Date(r.created_at).getTime() + maxAgeSeconds * 1000).toISOString(),
-  }));
+    .all(externalCustomerId) as { selection_id: string }[];
+  return rows.flatMap((r) => {
+    const selection = selections.get(r.selection_id);
+    const usability = selection && selectionUsability(selection, options);
+    return usability?.usable ? [{ ...r, expires_at: usability.expiresAt }] : [];
+  });
 }
 
 // --- Audit -------------------------------------------------------------------------

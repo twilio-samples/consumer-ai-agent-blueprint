@@ -18,7 +18,10 @@ export function registerUsersRoute(app: FastifyInstance, { config }: RouteContex
         ...toResponse(user),
         expired: new Date(user.expiresAt) <= now,
         holdings: activeHoldingsFor(user.externalCustomerId),
-        activeSelections: activeSelectionsFor(user.externalCustomerId, config.callerId.selectionMaxAgeSeconds),
+        activeSelections: activeSelectionsFor(user.externalCustomerId, {
+          maxAgeSeconds: config.callerId.selectionMaxAgeSeconds,
+          onBehalfOfVerification: config.callerId.onBehalfOfVerification,
+        }),
       })),
     };
   });

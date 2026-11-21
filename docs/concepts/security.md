@@ -56,7 +56,8 @@ Two kinds of caller, two kinds of auth, both **declared per route** and attached
   - every grant, denial and release is audited
 - **Bridge:** never dials a number supplied in the request; it's always the onboarded number.
 - **Outbound calls:**
-  - every call needs a granted, unexpired `selectionId` for that destination
+  - every call needs a granted, unrevoked `selectionId` for that destination, still within its lifetime (its number's expiry, one-way 24h, never past the user's onboarding expiry)
+  - a leaked `selectionId` stays usable for that long, so treat it like a credential; it still needs the API key and only calls its own destination
   - the caller ID always comes from the selection
   - every attempt is audited, including rejections
   - `/twiml` re-checks that the selection's caller ID matches `From`

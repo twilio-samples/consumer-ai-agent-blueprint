@@ -48,7 +48,7 @@ export interface CallerIdConfig {
   maxLeaseTtlSeconds: number;
   /** How often expired leases are swept (default 60s). */
   leaseSweepIntervalMs: number;
-  /** How long a granted selection may be used to place calls (default 24h). */
+  /** How long a business-one-way selection may place calls (default 24h). Others last as long as their number: see selection-expiry.ts. */
   selectionMaxAgeSeconds: number;
   /**
    * Scenario 1 (on-behalf-of):

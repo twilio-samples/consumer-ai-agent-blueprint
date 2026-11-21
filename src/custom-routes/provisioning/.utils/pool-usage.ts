@@ -71,12 +71,12 @@ export function listPool(pool: PoolName, selectionMaxAgeSeconds: number): PoolNu
               (SELECT COUNT(*) FROM caller_id_selections s
                 WHERE s.caller_id = n.phone_number AND s.type = 'business-one-way'
                   AND s.outcome = 'granted' AND s.revoked_at IS NULL AND s.created_at >= ?
-                  -- place-outbound-call refuses selections for deleted customers too
-                  AND EXISTS (SELECT 1 FROM onboarding_users u WHERE u.external_customer_id = s.external_customer_id)
+                  -- place-outbound-call refuses selections for deleted or expired users too
+                  AND EXISTS (SELECT 1 FROM onboarding_users u WHERE u.external_customer_id = s.external_customer_id AND u.expires_at > ?)
               ) AS live_selections
        FROM one_way_pool_numbers n WHERE n.status = 'active' ORDER BY n.phone_number`,
     )
-    .all(since) as {
+    .all(since, new Date().toISOString()) as {
     phone_number: string;
     area_code: string | null;
     created_at: string;

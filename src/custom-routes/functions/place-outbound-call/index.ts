@@ -10,7 +10,8 @@
  *     -d '{"selectionId":"CS...","to":"+15551234567","params":{"welcomeGreeting":"Hi Sam"}}'
  *
  * Flow:
- *   1. validate the selection (granted, same destination, fresh, lease active)
+ *   1. validate the selection (granted, same destination, still usable: see
+ *      caller-id/.utils/selection-expiry.ts)
  *      -> rejected attempts are audited too
  *   2. calls.create(from = selection.callerId, url = /twiml?selectionId=...&<params>)
  *   3. audit the attempt (outbound_call_attempts) with the CallSid
@@ -25,10 +26,10 @@
  */
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { callAttempts, leasedPool, selections, verifiedCallerIds } from '../../../db/caller-id-inventory.js';
+import { callAttempts, selections } from '../../../db/caller-id-inventory.js';
 import { recordEvent } from '../../../db/events.js';
-import { onboardingUsers } from '../../../db/onboarding-users.js';
 import { createChildLogger } from '../../../logger/index.js';
+import { selectionUsability } from '../../caller-id/.utils/selection-expiry.js';
 import { publicUrl, type TwilioForm } from '../../common/.utils/twiml.js';
 import { extractCallParams } from '../../conference/.utils/call-params.js';
 import { SELECTION_ID_PARAM } from '../../conference/.utils/number-routing.js';
@@ -81,34 +82,12 @@ function checkSelection(
   if (selection.revokedAt) {
     return { ok: false, status: 409, reason: `selection_revoked:${selection.revokedReason ?? 'released'}`, ...base };
   }
-  // Belt and braces: never call for a customer who no longer exists.
-  if (!onboardingUsers.get(selection.externalCustomerId)) {
-    return { ok: false, status: 409, reason: 'customer_not_onboarded', ...base };
-  }
   if (selection.destination !== to) {
     return { ok: false, status: 409, reason: 'destination_mismatch', ...base };
   }
-  const ageSeconds = (Date.now() - new Date(selection.createdAt).getTime()) / 1000;
-  if (ageSeconds > maxAgeSeconds) {
-    return { ok: false, status: 409, reason: 'selection_expired', ...base };
-  }
-  if (selection.leaseId) {
-    const lease = leasedPool.get(selection.leaseId);
-    if (!lease || lease.status !== 'active' || new Date(lease.expiresAt) <= new Date()) {
-      return { ok: false, status: 409, reason: 'lease_not_active', ...base };
-    }
-  }
-  // On-behalf-of presents the customer's own number: it must STILL be a
-  // verified caller ID (not released, expired or failed since the selection).
-  if (selection.type === 'on-behalf-of' && onBehalfOfVerification === 'required') {
-    const verified = verifiedCallerIds.get(selection.externalCustomerId);
-    const stillVerified =
-      verified?.status === 'verified' &&
-      verified.phoneNumber === selection.callerId &&
-      !!verified.expiresAt &&
-      new Date(verified.expiresAt) > new Date();
-    if (!stillVerified) return { ok: false, status: 409, reason: 'caller_id_not_verified', ...base };
-  }
+  // Onboarding still current, and the reserved number still held (one-way: max age).
+  const usability = selectionUsability(selection, { maxAgeSeconds, onBehalfOfVerification });
+  if (!usability.usable) return { ok: false, status: 409, reason: usability.reason, ...base };
   return { ok: true, callerId: selection.callerId, externalCustomerId: selection.externalCustomerId };
 }
 

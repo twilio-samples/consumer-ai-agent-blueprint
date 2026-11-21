@@ -103,4 +103,4 @@ setAuthorityPolicy(({ type, onboarding }) => {
 
 ## Then place the call
 
-`POST /functions/place-outbound-call { "selectionId", "to" }`. The caller ID comes from the selection, and the selection is checked again at call time (granted, not revoked, same destination, at most `CALLER_ID_SELECTION_MAX_AGE_SECONDS` old, lease still active, number still verified). See [../services/outbound-calls.md](../services/outbound-calls.md#selection-checks).
+`POST /functions/place-outbound-call { "selectionId", "to" }`. The caller ID comes from the selection, and the selection is checked again at call time: granted, not revoked, same destination, and still usable. A selection lasts as long as the number it reserved (one-way: 24h), capped at the user's onboarding expiry. See [../services/outbound-calls.md](../services/outbound-calls.md#selection-checks).

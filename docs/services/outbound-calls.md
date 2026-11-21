@@ -38,12 +38,14 @@ curl -X POST https://<domain>/functions/place-outbound-call -H "Authorization: B
 | Selection exists | `selection_not_found` | 404 |
 | Its outcome is `granted` (not `denied`, `error` or `released`) | `selection_not_granted:<outcome>` | 409 |
 | It hasn't been revoked (by a release or the user being deleted) | `selection_revoked:<reason>` | 409 |
-| The user still has an onboarding record | `customer_not_onboarded` | 409 |
 | `to` matches its `destination` | `destination_mismatch` | 409 |
-| Created within `CALLER_ID_SELECTION_MAX_AGE_SECONDS` (default 24h) | `selection_expired` | 409 |
-| Its lease (scenario 2) is still active | `lease_not_active` | 409 |
-| The user's number (scenario 1) is still a verified caller ID | `caller_id_not_verified` | 409 |
+| The user still has an onboarding record, and it hasn't expired | `customer_not_onboarded`, `onboarding_expired` | 409 |
+| Scenario 3: created within `CALLER_ID_SELECTION_MAX_AGE_SECONDS` (default 24h) | `selection_expired` | 409 |
+| Scenario 2: its lease is still active | `lease_not_active` | 409 |
+| Scenario 1: the user's number is still a verified caller ID | `caller_id_not_verified` | 409 |
+| Scenario 4: the dedicated number is still assigned to the user | `dedicated_number_not_assigned` | 409 |
 
+- **How long a selection lasts:** as long as the number it reserved: the lease (scenario 2), the caller-ID verification (scenario 1), or until the dedicated number is released (scenario 4). One-way selections reserve nothing, so they last `CALLER_ID_SELECTION_MAX_AGE_SECONDS`, as do scenario 1 selections with `CALLER_ID_ON_BEHALF_OF_VERIFICATION=skip`. **Every selection stops at the user's onboarding expiry.** Expiries are read at call time, so extending a lease or renewing a verification extends earlier selections on it too. Code: `caller-id/.utils/selection-expiry.ts`.
 - **A selection can place more than one call** (retries, redials). Each call is audited separately.
 - **To get a fresh caller ID**, call `/caller-id/selection` again. For an existing lease it returns the same number.
 

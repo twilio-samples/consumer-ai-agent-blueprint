@@ -52,7 +52,7 @@ function Holdings({ user, onRelease, onCallAgain }) {
             <td><code>${s.caller_id}</code></td>
             <td>${scenarioLabel(s.type)} → <code>${s.destination}</code> · ${s.calls_placed} call(s)</td>
             <td>${formatTime(s.created_at)}</td>
-            <td class="muted" title="Can place calls until then; the number itself may stay held longer">${relative(s.expires_at)}</td>
+            <td class="muted" title="Can place calls until then: its number's expiry (one-way: a fixed max age after selection), capped at the user's onboarding expiry">${relative(s.expires_at)}</td>
             <td><${Button} small onClick=${() => onCallAgain(s)} title="Place another call on this selection (same caller ID, same business)">Call again<//></td>
           </tr>`,
         )}
