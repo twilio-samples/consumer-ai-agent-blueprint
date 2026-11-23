@@ -27,7 +27,7 @@ A traceback request (from a carrier or the industry traceback group) asks you to
 | Lease | `leases` | Scenario 2: the lease |
 | Timeline | `events` | Every event on the call, including the bridge and agent tools. The `call.received` event also carries the destination line type and flags (e.g. `destination_is_mobile`) |
 
-**Inbound calls** (a business calling back) have no selection. The answer shows the route and the user the call reached.
+**Inbound calls** (a business calling back) have no selection of their own. For a scenario 2 callback, the consent snapshot comes from the selection that granted the lease (`leases.selection_id`); calls to a dedicated or main number fall back to the current record.
 
 ## Consent evidence survives user deletion
 
@@ -41,7 +41,7 @@ There's no raw personal data: the user's phone number isn't copied. `consentSour
 | `consentSource` | Meaning |
 |---|---|
 | `selection_snapshot` | Taken when the call was authorised (every selection made since snapshots were added) |
-| `current_record` | An older selection; read from the user's current onboarding record instead |
+| `current_record` | No snapshot to read (an older selection, or a callback on a lease granted before migration 11); read from the user's current onboarding record instead |
 | `none` | An older selection, and the user has since been deleted |
 
 ## Retention

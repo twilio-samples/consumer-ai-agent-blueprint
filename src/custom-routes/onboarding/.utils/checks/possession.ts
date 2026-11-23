@@ -21,12 +21,25 @@ export interface PossessionOutcome {
   details: NonNullable<CheckDetails['possession']>;
 }
 
-/** Twilio error codes meaning "this destination can't receive a code". */
-const UNDELIVERABLE_CODES = new Set([60200, 60205, 60410, 60600, 60605]);
+/**
+ * Twilio error codes meaning "this destination can't receive a code". Not 60200
+ * ("invalid parameter"): that's a bug in our request, so it surfaces as an error.
+ */
+const UNDELIVERABLE_CODES = new Set([60205, 60410, 60600, 60605]);
 
 function twilioError(err: unknown): { code?: number; message: string } {
   const e = err as { code?: number; message?: string };
   return { code: e.code, message: e.message ?? String(err) };
+}
+
+/**
+ * Verify refused to send because of a limit (60203 max send attempts, or HTTP
+ * 429 / 20429 rate limiting). The client should wait, not retry at once, so
+ * routes answer 429 instead of 502.
+ */
+export function isOtpSendLimit(err: unknown): boolean {
+  const e = err as { code?: number; status?: number };
+  return e.code === 60203 || e.code === 20429 || e.status === 429;
 }
 
 export async function sendOtp(

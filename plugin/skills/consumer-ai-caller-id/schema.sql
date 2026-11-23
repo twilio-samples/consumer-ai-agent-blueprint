@@ -18,6 +18,7 @@ CREATE TABLE leases (
   status           TEXT NOT NULL CHECK (status IN ('active', 'expired', 'released')),
   purpose          TEXT,                     -- copied from the selection, for callbacks
   inbound_greeting TEXT,                     -- optional, what the agent says on a callback
+  selection_id     TEXT,                     -- the selection that last granted it (consent evidence for callbacks)
   leased_at        TEXT NOT NULL,
   expires_at       TEXT NOT NULL,
   ended_at         TEXT

@@ -305,6 +305,16 @@ const MIGRATIONS: { version: number; name: string; sql: string }[] = [
       ALTER TABLE caller_id_selections ADD COLUMN purpose TEXT;
     `,
   },
+  {
+    version: 11,
+    name: 'lease_selection',
+    // The selection that last granted this lease. A business calling back has
+    // no selection of its own, so a traceback reaches the user's consent
+    // snapshot through the lease.
+    sql: `
+      ALTER TABLE leases ADD COLUMN selection_id TEXT;
+    `,
+  },
 ];
 
 export function runMigrations(db: DatabaseSync): void {

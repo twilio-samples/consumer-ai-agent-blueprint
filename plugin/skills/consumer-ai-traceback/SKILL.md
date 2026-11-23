@@ -21,7 +21,8 @@ Reference implementation: https://github.com/twilio-demos/consumer-ai-agent-blue
 CREATE TABLE events (
   event_id        TEXT PRIMARY KEY,
   type            TEXT NOT NULL,
-  occurred_at     TEXT NOT NULL,             -- ISO-8601 UTC, ALWAYS the same format (e.g. 2026-11-20T15:04:05.123Z)
+  occurred_at     TEXT NOT NULL,             -- ISO-8601 UTC in ONE format everywhere (e.g. 2026-11-20T15:04:05.123Z):
+                                             -- the window queries compare strings (attempts' created_at too)
   call_sid        TEXT,                      -- the leg this event is about
   conference_name TEXT,                      -- groups one call's events
   user_id TEXT, direction TEXT, from_number TEXT, to_number TEXT, lease_id TEXT, selection_id TEXT,
@@ -30,10 +31,11 @@ CREATE TABLE events (
 CREATE INDEX events_conference ON events (conference_name, occurred_at);
 CREATE INDEX events_call_sid   ON events (call_sid);
 CREATE INDEX events_legs       ON events (type, occurred_at);
-CREATE INDEX attempts_created  ON outbound_call_attempts (created_at);
+CREATE INDEX attempts_created  ON outbound_call_attempts (created_at);   -- after the caller-ID schema
+-- leases.selection_id (in the caller-ID schema): the selection that last granted the lease, so a callback reaches its consent snapshot
 ```
 
-**Event names** (the reference's set): `call.received` (the answer webhook ran for the business leg; store the user, lease and selection on it, and the destination line type for outbound calls), `call.status` (each outbound status callback), `call.static_message`, `call.answering_machine`, `conference.started`, `conference.participant_joined`, `conference.participant_left`, `conference.ended`, `agent.add_attempted`, `agent.add_failed`, `agent.connected`, `agent.ended_call`, `agent.left_call`, `bridge.requested` (with the **bridge leg's own** CallSid and from/to: your number → the user's phone), `bridge.failed`.
+**Event names** (the reference's set): `call.received` (the answer webhook ran for the business leg; store the user, lease and selection on it, and the destination line type for outbound calls; for a lease callback, the lease's `selection_id`), `call.status` (each outbound status callback), `call.static_message`, `call.answering_machine`, `conference.started`, `conference.participant_joined`, `conference.participant_left`, `conference.ended`, `agent.add_attempted`, `agent.add_failed`, `agent.connected`, `agent.ended_call`, `agent.left_call`, `bridge.requested` (with the **bridge leg's own** CallSid and from/to: your number → the user's phone), `bridge.failed`.
 
 **`authority` JSON on each selection:**
 
@@ -46,14 +48,14 @@ CREATE INDEX attempts_created  ON outbound_call_attempts (created_at);
                  "possessionApprovedAt": "…", "possessionChannel": "sms", "verificationSid": "VE…" } } }
 ```
 
-**The consent snapshot** is copied from onboarding when the call is authorised. It contains no raw personal data: the user's phone number isn't needed, since your user ID maps to your own customer record. **Why a snapshot:** deleting a user removes their onboarding record, so without a copy the evidence goes with them. Keep selections, attempts and events when users are deleted or numbers are released, and record the user ID on `call.received`, since a dedicated number's owner is cleared when it's retired.
+**The consent snapshot** is copied from onboarding when the call is authorised. It contains no raw personal data: the user's phone number isn't needed, since your user ID maps to your own customer record. (The `bridge.requested` event does hold the user's phone number, as the bridge leg's `to_number`; it survives deletion with the other events, so cover it in your retention policy.) The **current record** used as a fallback is your onboarding record (see the `consumer-ai-onboarding` skill), read with the same keys as the snapshot. **Why a snapshot:** deleting a user removes their onboarding record, so without a copy the evidence goes with them. Keep selections, attempts and events when users are deleted or numbers are released, and record the user ID on `call.received`, since a dedicated number's owner is cleared when it's retired.
 
 ## Find the call from what the request gives you
 
 | Request gives | Search |
 |---|---|
 | A CallSid | `events.call_sid` or `events.conference_name` (any leg: business, AI or bridged user), or `outbound_call_attempts.call_sid` (a dial that failed before any event) → the conference name → the whole call |
-| Calling and/or called number + time | Within a window (default ± 30 min) across all three kinds of leg: **outbound dials** (caller ID → destination), **inbound calls** (business → your number) and **bridge legs** (your number → the user's phone). One number may be omitted, **but not both**. Cap the matches (e.g. 20) |
+| Calling and/or called number + time | Calls that **started** within a window (default ± 30 min) across all three kinds of leg: **outbound dials** (caller ID → destination), **inbound calls** (business → your number) and **bridge legs** (your number → the user's phone). One number may be omitted, **but not both**. Keep the matches closest to the requested time, capped (e.g. 20), and say when results were cut |
 
 - **Normalise numbers** (`(312) 555-0123` → `+13125550123`).
 - **Be explicit about time zones:** requests often use local time, and your records are UTC. Refuse a time without an offset or zone, rather than guessing.
@@ -89,7 +91,9 @@ Then, per conference name: the attempt (`call_sid` = conference name), then the 
 
 - **`purpose`:** the selection's, or the lease's for a business calling back. Absent for calls to a dedicated or main number.
 - **`consentSource`:** `selection_snapshot`; `current_record` (no snapshot: an old selection, or an **inbound** call, which has no selection; mark this as "as it is now", not "as it was then"); or `none` (no snapshot, and the user has since been deleted).
-- **`finalStatus`:** the attempt's latest status for outbound calls; for inbound calls, derive it from the timeline (e.g. `conference.ended`).
+- **`startedAt`:** the attempt time for outbound calls, else the first event.
+- **`finalStatus`:** the attempt's latest status for outbound calls; for inbound calls, `completed` once the timeline has `conference.ended` (or `call.static_message` / `call.answering_machine` for calls that never reached a conference), else `in-progress`.
+- **A lease callback's consent:** reach the snapshot through the lease's `selection_id`; without it, it falls back to `current_record`.
 
 Offer it as JSON (to attach to a response) and as a readable view (CLI or dashboard). Keep it **read-only** (open the database read-only if you can), behind your own auth: it names users and their consent records.
 

@@ -109,7 +109,7 @@ export function registerStatusRoute(
           // The AI leg never connected (e.g. TwiML App webhook errored). Without
           // this the customer would sit alone in a silent conference.
           if (label === AGENT_LABEL && body.ReasonParticipantLeft === 'participant_add_failed') {
-            void agentParticipant.handleAddFailure(conferenceName, conferenceSid, 'participant_add_failed');
+            void agentParticipant.handleAddFailure(conferenceName, conferenceSid, 'participant_add_failed', body.CallSid);
           }
           // The bridged customer's leg was rejected before dialling (e.g. 10004
           // concurrency limit). Its own statusCallback never fires in that case.
@@ -124,6 +124,7 @@ export function registerStatusRoute(
           break;
 
         case 'conference-end': {
+          agentParticipant.forget(conferenceName);
           const deleted = await callContextCache.delete(conferenceName);
           log.info({ conferenceName, conferenceSid, deleted }, 'Conference ended, call context evicted');
           break;

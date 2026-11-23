@@ -76,6 +76,7 @@ POST /functions/place-outbound-call { selectionId, to } ─► the business sees
 
 - `POST /caller-id/release { externalCustomerId, type: "on-behalf-of" }` removes the caller ID from the account immediately. See [release.md](release.md).
 - Releasing while verification is pending closes it. A late "success" from Twilio is then ignored.
+- **Re-onboarding with a different phone number** releases the old caller ID and revokes the on-behalf-of selections made with it.
 
 ## Gotchas
 

@@ -20,7 +20,7 @@ Brings the user (the "primary user") into a live call with a business, e.g. when
 `onMessageReady` in `src/index.ts` has a **DEMO ONLY** block that stands in for the model's decision:
 
 - It matches what the business says against example requests in `src/agent/bridge-intent.ts`, such as "can you bridge in the original caller" or "can I speak to the customer directly".
-- On a confident match it calls the same `bridge_primary_user` tool an LLM would, then speaks a confirmation or an apology. At most once per call.
+- On a confident match it calls the same `bridge_primary_user` tool an LLM would, then speaks a confirmation or an apology.
 - Anything else gets the fixed placeholder reply.
 - **When the user answers,** a second DEMO trigger runs `leave_call`, so the AI hands over and drops off ([demo triggers](../services/agent-tools.md#demo-triggers)).
 
@@ -36,6 +36,8 @@ When you connect an LLM, delete the block and `src/agent/bridge-intent.ts`, and 
 **To try it:** place a call in any scenario, answer as the business, and say "can you bridge in the customer". The user's phone rings from the caller ID for that scenario (see below).
 
 ## What it does
+
+**At most once per call**, however it's called (LLM tool, HTTP route, demo): the function claims a per-call flag before dialling, so a second request gets `409 bridge_already_requested`. A failed dial or a failed leg clears it, so the business can ask again.
 
 1. Load the call context by `conferenceName`.
 2. Look up who to dial, from the server only. **Input never supplies a phone number:**
@@ -82,6 +84,7 @@ On a failure:
 | `one_way_pool_empty` (scenario 1) | 503 |
 | `customer_not_onboarded` | 409 |
 | `invalid_primary_user_number` (it's the business, or the chosen caller ID) | 409 |
+| `bridge_already_requested` (one bridge per call; cleared if the dial or the user's leg fails) | 409 |
 | `participant_create_failed` | 502 |
 
 ## Caller ID per scenario

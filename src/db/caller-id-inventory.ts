@@ -51,6 +51,8 @@ export interface Lease {
   lastCallAt: string | null;
   /** Greeting for callbacks on this lease. null = TAC default, '' = silent. */
   inboundGreeting: string | null;
+  /** The selection that last granted this lease (consent evidence for callbacks). */
+  selectionId: string | null;
 }
 
 interface LeaseRow {
@@ -66,6 +68,7 @@ interface LeaseRow {
   ended_at: string | null;
   last_call_at: string | null;
   inbound_greeting?: string | null;
+  selection_id?: string | null;
 }
 
 function leaseFromRow(row: LeaseRow): Lease {
@@ -82,6 +85,7 @@ function leaseFromRow(row: LeaseRow): Lease {
     endedAt: row.ended_at,
     lastCallAt: row.last_call_at,
     inboundGreeting: row.inbound_greeting ?? null,
+    selectionId: row.selection_id ?? null,
   };
 }
 
@@ -218,6 +222,11 @@ export const leasedPool = {
   /** Set the greeting for callbacks on this lease (latest selection wins). */
   setInboundGreeting(leaseId: string, greeting: string | null): void {
     getDb().prepare('UPDATE leases SET inbound_greeting = ? WHERE lease_id = ?').run(greeting, leaseId);
+  },
+
+  /** Link the lease to the selection that (re)granted it; the latest grant wins. */
+  setSelection(leaseId: string, selectionId: string): void {
+    getDb().prepare('UPDATE leases SET selection_id = ? WHERE lease_id = ?').run(selectionId, leaseId);
   },
 
   release(leaseId: string): boolean {

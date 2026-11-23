@@ -28,7 +28,6 @@ import { createTwilioSignatureValidator } from './custom-routes/common/.utils/tw
 import { getCallContext } from './custom-routes/conference/index.js';
 import { createAgentTools } from './agent/tools.js';
 import { matchBridgeIntent } from './agent/bridge-intent.js';
-import { callContextCache } from './cache/call-context-cache.js';
 import { removeExpired as removeExpiredCallerIds } from './custom-routes/caller-id/.utils/verified-caller-id.js';
 import { leasedPool } from './db/caller-id-inventory.js';
 import { reconcileActiveCalls } from './custom-routes/conference/.utils/reconcile-calls.js';
@@ -149,23 +148,17 @@ async function main(): Promise<void> {
         'DEMO: bridge intent matched - invoking bridge_primary_user as an LLM would',
       );
 
-      // An LLM would see the call history and not bridge twice; the demo needs an explicit guard.
-      // Read the cache, not `callContext`: the session holds a copy taken at call setup.
-      const latest = await callContextCache.get(callContext.conferenceName);
-      if (latest?.primaryUserBridgeRequestedAt) {
-        return "I've already asked them to join. They should be on the line shortly.";
-      }
-
       const result = (await bridgeTool.implementation({ conferenceName: callContext.conferenceName })) as {
         success: boolean;
         error?: string;
       };
       log.info({ conferenceName: callContext.conferenceName, result }, 'DEMO: bridge_primary_user tool result');
 
+      // The tool itself bridges at most once per call (it claims primaryUserBridgeRequestedAt).
+      if (result.error === 'bridge_already_requested') {
+        return "I've already asked them to join. They should be on the line shortly.";
+      }
       if (result.success) {
-        await callContextCache.patch(callContext.conferenceName, {
-          primaryUserBridgeRequestedAt: new Date().toISOString(),
-        });
         // If their leg then fails (busy, no answer, account limits), the bridge's
         // status callback tells the business; see bridge-primary-user/.utils/bridge-outcome.ts.
         return "Of course. I'm calling them now to bring them into this call. Please hold for a moment.";

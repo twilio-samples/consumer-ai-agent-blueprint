@@ -138,9 +138,13 @@ function traceCall(conferenceName: string) {
 
   const signals = (selection?.authority.signals ?? {}) as Record<string, unknown>;
   const current = externalCustomerId ? onboardingUsers.get(externalCustomerId) : undefined;
+  // A business calling back has no selection: use the one that granted its lease.
+  const leaseSelection = !selection && lease?.selectionId ? selections.get(lease.selectionId) : undefined;
+  const leaseSignals = (leaseSelection?.authority.signals ?? {}) as Record<string, unknown>;
   // Prefer the snapshot taken when the call was authorised: it survives user
   // deletion and shows what was true then. Older selections predate it.
-  let consent: Record<string, unknown> | null = (signals.consent as Record<string, unknown> | undefined) ?? null;
+  let consent: Record<string, unknown> | null =
+    ((signals.consent ?? leaseSignals.consent) as Record<string, unknown> | undefined) ?? null;
   let consentSource: ConsentSource = consent ? 'selection_snapshot' : 'none';
   if (!consent && current) {
     consent = {

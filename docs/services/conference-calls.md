@@ -69,7 +69,7 @@ Every leg joins with `endConferenceOnExit: true`: the business (label `customer`
 - **On failure:** when the participant create call throws, or a `participant-leave` with `participant_add_failed` arrives:
   - **Retry once** (`MAX_AGENT_ATTEMPTS = 2` in total).
   - **Then give up:** redirect the business leg to "Sorry, we're unable to connect you right now…" and hang up.
-- The attempt count is stored in the call context, so a late duplicate failure event can't trigger more retries.
+- **Each failure is handled once,** keyed by the failed AI leg's CallSid: a duplicate webhook, or a late failure for an older leg after the retry started, is ignored. So there's never a double retry or an early apology.
 
 ## Query parameters → ConversationRelay
 

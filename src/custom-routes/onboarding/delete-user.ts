@@ -4,7 +4,8 @@
  * Releases every number they hold FIRST (leases, dedicated number, verified
  * caller ID - see caller-id/.utils/release-numbers.ts), so a deleted user can't
  * keep paying for or presenting numbers. The release is audited as usual;
- * past selections and call attempts stay in the audit trail.
+ * past selections and call attempts stay in the audit trail. If Twilio refuses
+ * to release any number, the user is kept (502 release_failed) so it can be retried.
  */
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { onboardingUsers } from '../../db/onboarding-users.js';
@@ -37,6 +38,15 @@ export function registerDeleteUserRoute(app: FastifyInstance, { twilioClient }: 
         // Don't delete the user if their numbers couldn't be released - retry instead.
         log.error({ err, externalCustomerId }, 'Release before delete failed; user kept');
         return reply.code(500).send({ status: 'failed', error: 'release_failed' });
+      }
+
+      // Twilio refused to release a number (a dedicated number, or the verified caller ID): it stays assigned,
+      // billed and routed to this user's agent. Keep the user so the delete can be retried, rather than leave
+      // a number pointing at a deleted user. Their selections are already revoked, so nothing can call meanwhile.
+      const failed = released.filter((r) => r.accountRemoval === 'failed');
+      if (failed.length) {
+        log.error({ externalCustomerId, failed: failed.map((r) => r.phoneNumber) }, 'Some numbers could not be released; user kept');
+        return reply.code(502).send({ status: 'failed', error: 'release_failed', released, revokedSelections });
       }
 
       onboardingUsers.delete(externalCustomerId);

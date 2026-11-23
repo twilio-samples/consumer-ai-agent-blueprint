@@ -31,6 +31,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { dedicatedNumbers, leasedPool, selections } from '../../../db/caller-id-inventory.js';
+import { onboardingUsers } from '../../../db/onboarding-users.js';
 import { createChildLogger } from '../../../logger/index.js';
 import type { CustomRouteModule, RouteContext } from '../../types.js';
 import { publicUrl } from '../../common/.utils/twiml.js';
@@ -114,13 +115,13 @@ function registerRoute(app: FastifyInstance, { config, twilioClient }: RouteCont
       // Every audit row records what the call was for, denials included.
       const audit = { externalCustomerId, type, target, destination, purpose: input.purpose || null };
 
-      // 1. Authority - runs for every scenario. Is the destination a mobile (TCPA)?
-      const destinationLineType = await checkDestinationLineType(
-        twilioClient,
-        destination,
-        target,
-        config.callerId.destinationLineTypeCheck,
-      );
+      // 1. Authority - runs for every scenario. Is the destination a mobile (TCPA)? Skip the paid
+      // Lookup when the default policy would deny anyway (never onboarded, or onboarding expired).
+      const onboarding = onboardingUsers.get(externalCustomerId);
+      const deniedAnyway = !onboarding || new Date(onboarding.expiresAt) <= new Date();
+      const destinationLineType = deniedAnyway
+        ? { mode: config.callerId.destinationLineTypeCheck, source: 'skipped' as const, skipReason: 'not_authorised' as const }
+        : await checkDestinationLineType(twilioClient, destination, target, config.callerId.destinationLineTypeCheck);
       const authority = await validateAuthority({ type, target, externalCustomerId, destination, destinationLineType });
       if (!authority.allowed) {
         const record = selections.record({
@@ -222,6 +223,8 @@ function registerRoute(app: FastifyInstance, { config, twilioClient }: RouteCont
         outboundGreeting: input.outboundGreeting ?? null,
         inboundGreeting: input.inboundGreeting ?? null,
       });
+      // A callback has no selection of its own: link the lease to this one (consent evidence for tracebacks).
+      if (type === 'business-with-proxy' && result.leaseId) leasedPool.setSelection(result.leaseId, record.selectionId);
       // Callbacks find the customer by the number dialled, so the inbound greeting lives there too.
       if (input.inboundGreeting !== undefined) {
         if (type === 'business-with-proxy' && result.leaseId) leasedPool.setInboundGreeting(result.leaseId, input.inboundGreeting);

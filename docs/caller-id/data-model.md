@@ -21,6 +21,7 @@ In the SQLite database (`DB_PATH`); see [../concepts/storage.md](../concepts/sto
 | `business_number` | E.164 called |
 | `status` | `active` \| `expired` \| `released` |
 | `purpose` | Copied from the selection, for callbacks (which are routed by number, not selection) |
+| `selection_id` | The selection that last granted the lease (migration 11). A callback has no selection, so a traceback reaches the consent snapshot through it |
 | `context` | JSON: `lastOutboundAt`, `lastInboundAt`, `lastBridgeAt` |
 | `leased_at`, `expires_at`, `ended_at`, `last_call_at` | ISO-8601 |
 | `inbound_greeting` | Spoken on callbacks (migration 7). NULL = TAC default, `''` = silent ([greetings](selection.md#welcome-greetings)) |

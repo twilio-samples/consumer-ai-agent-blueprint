@@ -63,6 +63,13 @@ function bridgeCallerId(context: CallContext): CallerIdChoice {
   }
 }
 
+/**
+ * Conferences with a bridge being dialled right now. Together with the
+ * `primaryUserBridgeRequestedAt` flag this makes the claim atomic within the
+ * process: the check and the claim happen with no await in between.
+ */
+const claiming = new Set<string>();
+
 export async function bridgePrimaryUser(
   twilioClient: Twilio,
   conferenceName: string,
@@ -87,6 +94,15 @@ export async function bridgePrimaryUser(
   // Never show the user their own number, or dial one of our numbers.
   if (user.phoneNumber === callerId) return { ok: false, status: 409, reason: 'invalid_primary_user_number' };
 
+  // At most once per call, whoever calls this (an LLM tool call, the HTTP route, a retry). Claim the flag
+  // BEFORE dialling so two quick calls can't both dial; it's cleared if this dial fails, or later by
+  // bridge-outcome.ts when the user's leg fails, so the business can ask again.
+  const latest = await callContextCache.get(conferenceName);
+  if (latest?.primaryUserBridgeRequestedAt || claiming.has(conferenceName)) {
+    return { ok: false, status: 409, reason: 'bridge_already_requested' };
+  }
+  claiming.add(conferenceName);
+
   log.info(
     {
       conferenceName,
@@ -99,6 +115,7 @@ export async function bridgePrimaryUser(
   );
 
   try {
+    await callContextCache.patch(conferenceName, { primaryUserBridgeRequestedAt: new Date().toISOString() });
     const participant = await twilioClient.conferences(context.conferenceSid).participants.create({
       from: callerId,
       to: user.phoneNumber,
@@ -128,6 +145,9 @@ export async function bridgePrimaryUser(
     return { ok: true, participantCallSid: participant.callSid, dialed: user.phoneNumber, callerId };
   } catch (err) {
     log.error({ err, conferenceName }, 'Failed to bridge primary user');
+    await callContextCache.patch(conferenceName, { primaryUserBridgeRequestedAt: undefined }); // let them ask again
     return { ok: false, status: 502, reason: 'participant_create_failed' };
+  } finally {
+    claiming.delete(conferenceName);
   }
 }

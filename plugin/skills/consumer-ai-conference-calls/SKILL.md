@@ -33,9 +33,11 @@ Reference implementation (TypeScript, Twilio Agent Connect "TAC", which wraps Co
 - **So pass only the conference name across.** Put it in the participant `to` (`app:AP…?conferenceName=…`), forward it as a ConversationRelay `<Parameter>`, and read it from the WebSocket `setup` message's `customParameters`. Look up everything else **server-side**, from a store keyed by the conference name. **Only an ID goes in TwiML.**
 - **What the context holds** (other skills read these names): `conferenceName`, `direction`, `userId`, `scenario`, `leaseId`, `selectionId`, `purpose`, `greeting`, `businessNumber` (the other party: `From` inbound, `To` outbound), `ourNumber` (our number on the call: `To` inbound, `From` outbound), `conferenceSid`, `agentCallSid`, `agentRelayCallSid`, `agentAttempts`, `bridgeRequestedAt`, and the per-call `params`.
 - **Expire the context** on `conference-end`, plus a TTL safety net (e.g. 4 hours, swept every 5 minutes). Answering-machine and shared-number-message calls never create a conference: don't create a context for them (or delete it at once if you made one earlier).
-- **Missed endings:** if your server was down when `conference-end` arrived, the call looks active forever. On startup, check calls you still think are live against Twilio (`calls(sid).fetch()`), and close the finished ones.
+- **Missed endings:** if your server was down when `conference-end` arrived, the call looks active forever. On startup, check calls you still think are live against Twilio (`calls(sid).fetch()`), and close the finished ones. That needs a **durable** record of live calls (e.g. your events table: `call.received` with no `conference.ended`), not just an in-memory context.
+- **Is the AI still on the call?** Check for a **live ConversationRelay socket** (remove sessions from your socket map when the WebSocket closes), not just a stored `agentRelayCallSid`, which stays set after the AI leaves.
 - **The LLM needs the conference name for its tools:** put it in the system prompt or the tool context from the session's call context; never ask the model to invent it.
 - **For several servers,** use a shared store (Redis) rather than memory.
+- **The store needs an atomic check-and-set** (`claimOnce(name, key)`: set if not already set, and report whether you won), e.g. Redis `SET NX` or a compare-and-swap. Twilio can deliver the same webhook twice at once, so "read, check, then write" lets both copies through: a double retry, a double apology, or a double bridge.
 
 ## The AI has two CallSids
 
@@ -50,7 +52,7 @@ Mixing them up gives **20404** on participant updates. Store both, and read the 
 
 - **Every leg joins with `endConferenceOnExit: true`:** the business (label `customer`), the AI (`ai-agent`), and a bridged user (`primary-user`). Whoever hangs up, the call ends for everyone; no one is left alone in a silent conference. A "leave the call" tool switches **its own** flag off first (below).
 - **Business leg:** `startConferenceOnEnter: true`, `beep: false`, `waitUrl: ''` (silence: the AI joins within seconds), `statusCallbackEvent: start end join leave`.
-- **AI participant:** `from` = a number you own, `earlyMedia: true`, `beep: false`.
+- **AI participant:** `from` = a fixed number you own (e.g. your main number; the business never sees this leg), `earlyMedia: true`, `beep: false`.
 - **Trust Hub concurrency:** until an account has an approved Business Profile, Twilio caps concurrent calls. Business plus AI (two legs) works; a **third leg** (the user) is rejected with **10004**.
 
 ## Adding the AI: retry once, then apologise
@@ -58,7 +60,7 @@ Mixing them up gives **20404** on participant updates. Store both, and read the 
 - Trigger on `participant-join` with label `customer`.
 - **Failures arrive two ways:** `participants.create` throws, or a `participant-leave` comes in with `ReasonParticipantLeft = participant_add_failed`. Handle both.
 - **Retry once** (two attempts in total). Then redirect the business leg: `calls(businessCallSid).update({ twiml: '<Say>Sorry, we're unable to connect you right now…</Say><Hangup/>' })`.
-- **Handle each failed attempt once:** count attempts in the call context, record which failed AI leg (CallSid) you've handled, and apologise at most once. Otherwise a late duplicate failure for attempt 1 can apologise while attempt 2 is still connecting.
+- **Handle each failed attempt once:** count attempts in the call context, `claimOnce` each failed AI leg (CallSid), ignore failures of an older attempt, and `claimOnce` the apology. Otherwise a duplicate or late failure retries twice, or apologises while attempt 2 is still connecting.
 - **Store `conferenceSid`** on `conference-start` (and on the business's join): later operations need it.
 - **The same status callback carries the bridge-failure signal:** `participant-leave` with label `primary-user` and `participant_add_failed` (see the `consumer-ai-bridge-user` skill). Route it there.
 
@@ -88,8 +90,8 @@ Give the LLM tools that take **only `conferenceName`**. Look everything else up 
 
 | Tool | Steps | Refuse with |
 |---|---|---|
-| `end_call` | End the session. The AI's `endConferenceOnExit: true` ends the call for everyone | `conference_not_found`, `agent_not_connected`, `send_failed` |
-| `leave_call` | 0. The AI's session must be live. 1. `participants.list()`: the AI must be listed, and someone besides the business must be there, otherwise use `end_call` (never leave the business alone in silence). 2. Update the AI participant to `endConferenceOnExit: false`; if that fails, stay. 3. End the session; if the farewell can't be sent, set the flag back to `true` | `conference_not_found`, `conference_not_started`, `agent_not_connected`, `participant_list_failed`, `agent_not_in_conference`, `no_one_else_on_the_call`, `participant_update_failed`, `send_failed` |
+| `end_call` | End the session. The AI's `endConferenceOnExit: true` ends the call for everyone | `conference_not_found`, `agent_not_connected`, `agent_session_not_found`, `send_failed` |
+| `leave_call` | 0. The AI's session must be live. 1. `participants.list()`: the AI must be listed, and someone besides the business must be there, otherwise use `end_call` (never leave the business alone in silence). 2. Update the AI participant to `endConferenceOnExit: false`; if that fails, stay. 3. End the session; if the farewell can't be sent, set the flag back to `true` | `conference_not_found`, `conference_not_started`, `agent_not_connected`, `participant_list_failed`, `agent_not_in_conference`, `no_one_else_on_the_call`, `participant_update_failed`, `agent_session_not_found`, `send_failed` |
 
 If the farewell gets clipped, add a short delay before sending `end`.
 

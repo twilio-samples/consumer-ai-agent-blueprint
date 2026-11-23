@@ -104,7 +104,7 @@ Is the business the AI is about to call on a mobile number? Public business numb
 
 - **Acting on a warning (AI platform):** check `authority.reasons` **before** calling `place-outbound-call`. On `destination_is_mobile`, don't call unless you have the business's prior consent (or ask the user to confirm). The dashboard shows the pattern: it stops between the selection and the call and asks.
 - **Where else it shows:** a `WARN` log line (`[destination-line-type]`), the reasons column in **Audit → Caller-ID selections**, and the warning on **Call again**.
-- **Only for `target: business`.** Calling the onboarded user (`primary-user`) is skipped.
+- **Only for `target: business`.** Calling the onboarded user (`primary-user`) is skipped, and so is a request the default policy would deny anyway (the user was never onboarded, or their onboarding expired), so it costs no Lookup.
 - **Cost:** one Lookup Line Type Intelligence request per destination. The result is reused for 30 days from the last successful Lookup of that number, read back from earlier selections' signals. Failed Lookups aren't reused.
 - **Stored** on the selection as `authority.signals.destination`: `mode`, `source` (`lookup`, `reused`, `skipped`), `lineType`, `carrier`, `checkedAt`, `restricted`, `error`.
 - **Which line types count:** `RESTRICTED_DESTINATION_LINE_TYPES` in `destination-line-type.ts` (`mobile`). A custom policy can use `destinationLineType` however it likes.

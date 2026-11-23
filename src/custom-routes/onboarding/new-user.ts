@@ -21,10 +21,11 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { onboardingUsers } from '../../db/onboarding-users.js';
 import { createChildLogger } from '../../logger/index.js';
+import { releaseAndRevoke } from '../caller-id/.utils/release-numbers.js';
 import type { RouteContext } from '../types.js';
 import { runDeviceIntelligenceCheck } from './.utils/checks/device-intelligence.js';
 import { runLookupChecks } from './.utils/checks/lookup.js';
-import { sendOtp } from './.utils/checks/possession.js';
+import { isOtpSendLimit, sendOtp } from './.utils/checks/possession.js';
 import { ONBOARDING_PATHS } from './.utils/paths.js';
 import { toResponse } from './.utils/serialize.js';
 import type { CheckStatus, OnboardingUser } from './.utils/types.js';
@@ -88,6 +89,7 @@ export function registerNewUserRoute(app: FastifyInstance, { config, twilioClien
           possessionDetails = outcome.details;
         } catch (err) {
           log.error({ err, externalCustomerId }, 'OTP send failed');
+          if (isOtpSendLimit(err)) return reply.code(429).send({ status: 'failed', error: 'otp_rate_limited', message: (err as Error).message });
           return reply.code(502).send({ status: 'failed', error: 'otp_send_failed', message: (err as Error).message });
         }
       }
@@ -126,6 +128,22 @@ export function registerNewUserRoute(app: FastifyInstance, { config, twilioClien
         return reply.code(500).send({ status: 'failed', error: 'storage_failed' });
       }
 
+      // A new phone number: the old one must stop being presented as this user's caller ID (scenario 1).
+      // Release its verified caller ID and revoke the on-behalf-of selections made with it. Other numbers
+      // (leases, a dedicated number) aren't tied to the user's phone, so they stay.
+      let releasedOnPhoneChange: Awaited<ReturnType<typeof releaseAndRevoke>> | undefined;
+      if (existing && existing.phoneNumber !== phoneNumber) {
+        try {
+          releasedOnPhoneChange = await releaseAndRevoke(twilioClient, externalCustomerId, {
+            type: 'on-behalf-of',
+            reason: 'phone_number_changed',
+          });
+        } catch (err) {
+          // The record is already updated; the sweeper still removes the old caller ID when its TTL ends.
+          log.error({ err, externalCustomerId }, 'Could not release the old caller ID after a phone number change');
+        }
+      }
+
       log.info(
         {
           externalCustomerId,
@@ -139,7 +157,13 @@ export function registerNewUserRoute(app: FastifyInstance, { config, twilioClien
         },
         existing ? 'Onboarding record updated' : 'Onboarding record created',
       );
-      return reply.code(existing ? 200 : 201).send({ status: 'accepted', user: toResponse(user) });
+      return reply.code(existing ? 200 : 201).send({
+        status: 'accepted',
+        user: toResponse(user),
+        ...(releasedOnPhoneChange?.released.length || releasedOnPhoneChange?.revokedSelections.length
+          ? { phoneNumberChanged: { released: releasedOnPhoneChange.released, revokedSelections: releasedOnPhoneChange.revokedSelections } }
+          : {}),
+      });
     },
   );
 }

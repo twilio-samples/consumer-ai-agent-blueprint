@@ -68,6 +68,7 @@ With the SIM swap tier and the optional identity match:
 - Responses:
   - `201` created / `200` updated: `{ "status": "accepted", "user": { … } }`
   - `400` invalid input or invalid number: `{ "status": "failed", … }`
+  - `429 otp_rate_limited`: Verify refused to send because of a limit (60203 or rate limiting); wait before retrying
   - `502` Twilio error / `500` storage error / `503` not configured: `{ "status": "failed", … }`
 
 ### `POST /onboarding/verify-otp`
@@ -87,7 +88,7 @@ With the SIM swap tier and the optional identity match:
 ```
 
 - `otpChannel` is optional; it defaults to the last channel used.
-- `409` if possession is already approved.
+- `409` if possession is already approved. `429 otp_rate_limited` if Verify's send limit is hit.
 
 ### `GET /onboarding/users/:externalCustomerId`
 
@@ -100,7 +101,7 @@ With the SIM swap tier and the optional identity match:
 - **Then deletes the onboarding record.** Past selections, call attempts and events stay in the audit trail, and each selection keeps a snapshot of the user's consent evidence for [tracebacks](../concepts/traceback.md).
 - `200 { "status": "deleted", "released": [...] }`.
 - `404` unknown user.
-- `500 release_failed`: the user is **kept**, so you can retry.
+- `502 release_failed`: Twilio refused to release a number (e.g. the dedicated number). The user is **kept**, still holding it, so you can retry; their selections are already revoked. `500 release_failed` if the release itself errored.
 
 ## Re-posting the same user
 
@@ -108,6 +109,7 @@ With the SIM swap tier and the optional identity match:
 - A tier change (e.g. `caller-id-only` → `caller-id-sim-swap`) resets `expiresAt`.
 - **An expired record** is re-onboarded from scratch: `expiresAt` resets and a **new OTP is sent**, even if possession was approved before.
 - A possession check that's already `approved` is kept if the phone number is unchanged. Otherwise a new OTP is sent.
+- **A new phone number** releases the user's verified caller ID (scenario 1) and revokes their on-behalf-of selections, so the old number stops being presented. The response lists them under `phoneNumberChanged`. Leases and a dedicated number stay.
 - The same phone number under different `externalCustomerId`s is allowed.
 
 ## Personal data

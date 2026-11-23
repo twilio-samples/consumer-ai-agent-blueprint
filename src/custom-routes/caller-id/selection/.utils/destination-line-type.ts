@@ -34,7 +34,7 @@ export interface DestinationLineType {
   /** `lookup` = fetched now, `reused` = from a recent selection, `skipped` = not checked. */
   source: 'lookup' | 'reused' | 'skipped';
   /** Why it wasn't checked, when `source` is `skipped`. */
-  skipReason?: 'check_off' | 'target_not_business';
+  skipReason?: 'check_off' | 'target_not_business' | 'not_authorised';
   lineType?: string | null;
   carrier?: string | null;
   checkedAt?: string;

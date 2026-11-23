@@ -35,6 +35,7 @@ Two stores, both single-process and **demo only**.
 | 8 | `selection_revocation` | `revoked_at`, `revoked_reason` on `caller_id_selections` |
 | 9 | `rename_onboarding_tiers` | Rebuilds `onboarding_users`: tier `trial` → `caller-id-only`, `full` → `caller-id-sim-swap` |
 | 10 | `selection_purpose` | `purpose` on `caller_id_selections`, for every scenario |
+| 11 | `lease_selection` | `selection_id` on `leases`: the selection that last granted it, so a traceback of a callback finds its consent snapshot |
 
 - **Never edit a shipped migration.** Add a new version instead.
 - **Each migration runs in its own transaction** and rolls back on error.

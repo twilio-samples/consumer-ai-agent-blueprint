@@ -28,7 +28,8 @@ Let the AI platform choose per call; the same user can use different scenarios w
 ```
 POST /caller-id/selection { type, userId, destination, purpose?, leaseTtlSeconds? }
   1. validate input + scenario rules     (type, E.164 destination, positive integer lease TTL, capped, scenario 2 only;
-                                          inboundGreeting only for scenarios 2 and 4)
+                                          inboundGreeting only for scenarios 2 and 4; on-behalf-of needs
+                                          target business -> 400 on_behalf_of_requires_target_business)
   2. destination line-type check          (TCPA, see below; skip it when step 3 would deny anyway, so a
                                           never-onboarded or expired user doesn't cost a paid Lookup)
   3. authority policy                     (may this user have a number for this call?)
@@ -37,11 +38,14 @@ POST /caller-id/selection { type, userId, destination, purpose?, leaseTtlSeconds
   -> 201 { selectionId, callerId, callbackNumber, leaseId?, expiresAt?, authority: { reasons } }
      callbackNumber = the caller ID (null for one-way); expiresAt = when the selection stops placing calls
      202 { selectionId, pending_verification, validationCode }   (scenario 1, first time)
-     403 { selectionId, denied, reasons }  |  503 pool exhausted  |  502 purchase failed
+     403 { selectionId, denied, reasons }  |  503 leased_pool_exhausted / one_way_pool_empty
+     502 no_numbers_available / number_search_failed / number_purchase_failed (4) | validation_request_failed:<code> (1)
 
 POST /place-call { selectionId, to, params? }
   - `from` is NOT accepted: the caller ID always comes from the selection
+  - `params`: a map of strings passed to the answer URL as call options (e.g. welcomeGreeting, language), never user data
   - re-check the selection at call time (below), audit every attempt, then calls.create(from = selection.callerId)
+POST /place-call/status  (Twilio status callback, signed) -> update the attempt's call_status; log busy/no-answer/failed
 
 Answer webhook (your TwiML URL)
   - outbound: bind the call to the user via selectionId, only if it's granted, unrevoked, and its caller ID
@@ -59,7 +63,7 @@ POST /caller-id/release { userId, type?, businessNumber?, leaseId? }
 - **The authority policy runs for every scenario, before any number is touched.** Default: deny if the user was never onboarded or their onboarding expired; for scenario 1, also deny unless the user proved possession of the number (OTP). For the other scenarios a missing OTP is allowed with a `possession_not_approved` note (tighten that if your product needs it). Make it pluggable, and **fail closed** if it throws.
 - **Audit every decision, denials included**, with the signals it was based on: onboarding tier and status, the destination check, and a **consent snapshot**: `termsVersion`, `termsAcceptedAt`, `onboardedAt`, `possessionApprovedAt`, `possessionChannel`, `verificationSid` (the same keys the `consumer-ai-traceback` skill reads). A traceback can arrive months later, after the user is deleted.
 - **Store a `purpose` on every selection** (optional free text: "quote for gutter cleaning"). It's agent context and the "why" in a traceback.
-- **Greetings can be stored too:** `outboundGreeting` (any scenario) and `inboundGreeting` (scenarios 2 and 4 only, copied to the lease or dedicated number for callbacks). Omitted means the default greeting, and `""` means silence.
+- **Greetings can be stored too:** `outboundGreeting` (any scenario) and `inboundGreeting` (scenarios 2 and 4 only, copied to the lease or dedicated number for callbacks; the latest selection that sends one wins, including on a reused lease or an existing dedicated number). Omitted means the default greeting, and `""` means silence.
 
 ## Scenario rules
 
@@ -71,7 +75,8 @@ POST /caller-id/release { userId, type?, businessNumber?, leaseId? }
 - **A pending verification is reused for ~10 minutes:** return the same code; don't start a second call. Also de-duplicate **simultaneous** first requests (an in-flight promise per user, as for scenario 4), or two verification calls go out.
 - **Twilio never expires a verified caller ID; you must.** Keep a TTL (e.g. 30 days, reset on each granted selection), and a sweeper that runs `outgoingCallerIds(sid).remove()` on expiry. If two users verified the same number, keep it until the last one expires. If `remove()` fails, **leave the record `verified`** so the next sweep retries; treat 20404 as already gone; if the SID is missing (an adopted number), look it up with `outgoingCallerIds.list({ phoneNumber })`.
 - **Releasing during a pending verification closes it** (e.g. status `removed`, reason `released_while_pending`), so a late "success" callback is ignored.
-- **If the user's onboarded number changes,** release their verified caller ID and revoke their scenario 1 selections. Otherwise the old number stays usable.
+- **If the user's onboarded number changes,** release their verified caller ID and revoke their scenario 1 selections (from your onboarding update). If you only notice at selection time (the record's number differs), remove the old caller ID **before** verifying the new one, or the old one is orphaned on the account; if that removal fails, return 502 and try again later.
+- **Sweep stale state too:** expire leases past `expires_at` (routing already checks expiry at lookup, so this is housekeeping), and close pending verifications older than the reuse window.
 - **Friction:** the verification call is English only, and calls get B attestation. Lower-friction options exist through Twilio sales.
 - Scenario 1 needs `target: business` (`400 on_behalf_of_requires_target_business`): you can't call someone from their own number.
 - Some accounts are set up by Twilio sales to present the user's number **without** account verification. In that mode, there's no verification record to bound the selection, so give it the fixed max age.
@@ -82,7 +87,7 @@ POST /caller-id/release { userId, type?, businessNumber?, leaseId? }
 - **Allocate in one transaction:** expire stale leases first; **reuse** the user's active lease to that business (extend it if the new TTL is longer); otherwise take the pool number with the **fewest active leases that has no active lease to this business**. None left means `503 leased_pool_exhausted` (to that business).
 - **Callbacks route on (number dialled, caller's number)** → the active lease → the user's agent. Check expiry **at lookup time**, not just in a sweeper, so an expired lease stops routing on time.
 - **Known limitation:** a business that calls back from a **different** number (another branch, a masked main line, an anonymous caller ID) won't match. It's inherent to keying on (user, business). Play a shared-number message, and plan a fallback (voicemail to the user, or a concierge).
-- Copy the selection's `purpose` (and any callback greeting) onto the **lease**: callbacks are routed by number, not by selection, so that's where they read it from.
+- Copy the selection's `purpose` (and any callback greeting) onto the **lease**, and record the granting selection there (`leases.selection_id`, latest wins): callbacks are routed by number, not by selection, so that's where they read context and a traceback finds the consent snapshot.
 
 ### 3. Business one-way (shared)
 
@@ -107,7 +112,7 @@ A selection authorises calls to **one destination from one caller ID**. On every
 | It hasn't been revoked (by a release or user deletion) | `selection_revoked:<reason>` |
 | `to` equals the selection's destination | `destination_mismatch` |
 | The user still exists and their onboarding hasn't expired | `user_not_onboarded` / `onboarding_expired` |
-| **Still within its lifetime** (below) | `lease_not_active`, `caller_id_not_verified`, `dedicated_number_not_assigned`, `selection_expired` |
+| **Still within its lifetime** (below) | `lease_not_active`, `caller_id_not_verified`, `dedicated_number_not_assigned`, `selection_expired`, `pool_number_retired` (a one-way number taken out of service) |
 
 **A selection lives as long as the number it reserved, capped at the user's onboarding expiry:** the lease's expiry (2), the verification's expiry (1), until the dedicated number is released (4), or a fixed max age such as 24h for one-way (3), which reserves nothing. Read these expiries **live** at call time, so extending a lease or renewing a verification extends earlier selections too. Selections can place several calls (redials); audit each attempt.
 

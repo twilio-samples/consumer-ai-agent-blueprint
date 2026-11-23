@@ -34,6 +34,23 @@ export interface AgentParticipantDeps {
 
 export function createAgentParticipantManager({ config, twilioClient }: AgentParticipantDeps) {
   /**
+   * Failures already handled, per conference: keyed by the failed AI leg's
+   * CallSid (or `attempt:<n>` when participants.create itself threw). Twilio can
+   * deliver the same participant_add_failed twice at once; the check and the add
+   * below run with no await in between, so only one copy acts (no double retry
+   * or early apology). Cleared with `forget()` when the conference ends.
+   */
+  const handledFailures = new Map<string, Set<string>>();
+
+  function claimFailure(conferenceName: string, key: string): boolean {
+    const handled = handledFailures.get(conferenceName) ?? new Set<string>();
+    if (handled.has(key)) return false;
+    handled.add(key);
+    handledFailures.set(conferenceName, handled);
+    return true;
+  }
+
+  /**
    * Add the TwiML App to the conference as the AI participant. Never throws:
    * API failures are routed to `handleAddFailure`.
    */
@@ -96,7 +113,13 @@ export function createAgentParticipantManager({ config, twilioClient }: AgentPar
    * then apologise to the customer and hang up. Redirecting the customer's leg
    * out of the conference ends it (`endConferenceOnExit`), which evicts the cache.
    */
-  async function handleAddFailure(conferenceName: string, conferenceSid: string, reason: string): Promise<void> {
+  async function handleAddFailure(
+    conferenceName: string,
+    conferenceSid: string,
+    reason: string,
+    /** The failed AI leg, when Twilio says which (participant-leave). */
+    failedCallSid?: string,
+  ): Promise<void> {
     const context = await callContextCache.get(conferenceName);
     if (!context) {
       log.debug({ conferenceName, reason }, 'AI add failure after call context evicted; ignoring');
@@ -104,6 +127,15 @@ export function createAgentParticipantManager({ config, twilioClient }: AgentPar
     }
 
     const attempts = context.agentAttempts ?? 1;
+    // A failure for an older leg than the latest attempt is stale: that attempt was already retried.
+    if (failedCallSid && context.agentCallSid && failedCallSid !== context.agentCallSid) {
+      log.info({ conferenceName, failedCallSid, latest: context.agentCallSid }, 'Stale AI add failure; ignoring');
+      return;
+    }
+    if (!claimFailure(conferenceName, failedCallSid ?? `attempt:${attempts}`)) {
+      log.info({ conferenceName, attempts, reason, failedCallSid }, 'AI add failure already handled; ignoring duplicate');
+      return;
+    }
     if (reason === 'participant_add_failed') {
       recordEvent({ type: 'agent.add_failed', conferenceName, externalCustomerId: context.externalCustomerId, data: { attempt: attempts, reason } });
     }
@@ -127,7 +159,12 @@ export function createAgentParticipantManager({ config, twilioClient }: AgentPar
     }
   }
 
-  return { add, handleAddFailure };
+  /** Drop the per-call failure bookkeeping (on conference-end). */
+  function forget(conferenceName: string): void {
+    handledFailures.delete(conferenceName);
+  }
+
+  return { add, handleAddFailure, forget };
 }
 
 export type AgentParticipantManager = ReturnType<typeof createAgentParticipantManager>;

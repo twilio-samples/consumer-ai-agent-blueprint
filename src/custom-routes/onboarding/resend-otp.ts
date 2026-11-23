@@ -8,7 +8,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { onboardingUsers } from '../../db/onboarding-users.js';
 import { createChildLogger } from '../../logger/index.js';
 import type { RouteContext } from '../types.js';
-import { sendOtp } from './.utils/checks/possession.js';
+import { isOtpSendLimit, sendOtp } from './.utils/checks/possession.js';
 import { ONBOARDING_PATHS } from './.utils/paths.js';
 import { toResponse } from './.utils/serialize.js';
 import { formatIssues, resendOtpSchema } from './.utils/validation.js';
@@ -44,6 +44,7 @@ export function registerResendOtpRoute(app: FastifyInstance, { config, twilioCli
         outcome = await sendOtp(twilioClient, verifyServiceSid, user.phoneNumber, channel, user.checkDetails.possession);
       } catch (err) {
         log.error({ err, externalCustomerId }, 'OTP resend failed');
+        if (isOtpSendLimit(err)) return reply.code(429).send({ status: 'failed', error: 'otp_rate_limited', message: (err as Error).message });
         return reply.code(502).send({ status: 'failed', error: 'otp_send_failed', message: (err as Error).message });
       }
 

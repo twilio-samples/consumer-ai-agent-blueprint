@@ -30,7 +30,7 @@ type CallerIdType = 'on-behalf-of' | 'business-with-proxy' | 'business-one-way' 
 
 async function selectCallerId(req: {
   type: CallerIdType; userId: string; destination: string; target?: 'business' | 'primary-user';
-  purpose?: string; leaseTtlSeconds?: number;
+  purpose?: string; leaseTtlSeconds?: number; outboundGreeting?: string; inboundGreeting?: string;
 }) {
   const target = req.target ?? 'business';
   // Validate first (use your schema library): known type and target, E.164 destination, short purpose.
@@ -39,12 +39,17 @@ async function selectCallerId(req: {
       (!Number.isInteger(req.leaseTtlSeconds) || req.leaseTtlSeconds! <= 0 || req.leaseTtlSeconds! > MAX_LEASE_TTL)) {
     return { status: 400, body: { error: 'leaseTtlSeconds required (positive integer), max ' + MAX_LEASE_TTL } };
   }
+  if (req.type === 'on-behalf-of' && target !== 'business') return { status: 400, body: { error: 'on_behalf_of_requires_target_business' } };
+  if (req.inboundGreeting !== undefined && !['business-with-proxy', 'unique'].includes(req.type)) {
+    return { status: 400, body: { error: 'inboundGreeting only applies to business-with-proxy and unique' } };
+  }
   const user = getOnboardedUser(req.userId);
   // Don't pay for a Lookup on a request the policy would deny anyway (never onboarded / expired).
   const doomed = !user || new Date(user.expiresAt) <= new Date();
   const destinationCheck = doomed ? { mode: MODE, source: 'skipped' } : await checkDestinationLineType(req.destination, target); // section 7
   const authority = await authorityPolicy({ ...req, target, user, destinationCheck }); // pluggable, fail closed
-  const audit = { userId: req.userId, type: req.type, target, destination: req.destination, purpose: req.purpose ?? null,
+  const audit = { userId: req.userId, type: req.type, target, destination: req.destination, purpose: req.purpose || null,
+                  outboundGreeting: req.outboundGreeting ?? null, inboundGreeting: req.inboundGreeting ?? null,
                   authority: { ...authority, signals: {
                     onboarded: !!user, tier: user?.tier, possession: user?.possessionStatus, expiresAt: user?.expiresAt,
                     destination: destinationCheck, consent: consentSnapshot(user) } } };
@@ -67,8 +72,13 @@ async function selectCallerId(req: {
   if (!result.ok) return { status: result.status, body: { status: 'failed', selectionId: recordSelection({ ...audit, outcome: 'error', reason: result.reason }), error: result.reason } };
 
   const selectionId = recordSelection({ ...audit, outcome: 'granted', callerId: result.callerId, leaseId: result.leaseId });
+  // Callbacks are routed by number, not selection: copy the inbound greeting where they read it (latest wins).
+  if (req.inboundGreeting !== undefined) {
+    if (result.leaseId) db.run(`UPDATE leases SET inbound_greeting=? WHERE lease_id=?`, req.inboundGreeting, result.leaseId);
+    if (req.type === 'unique') db.run(`UPDATE dedicated_numbers SET inbound_greeting=? WHERE user_id=? AND status='assigned'`, req.inboundGreeting, req.userId);
+  }
   return { status: 201, body: {
-    status: 'granted', selectionId, callerId: result.callerId, leaseId: result.leaseId, reasons: authority.reasons,
+    status: 'granted', selectionId, callerId: result.callerId, leaseId: result.leaseId, authority: { reasons: authority.reasons },
     // A number the business can call back on: the caller ID itself, except one-way numbers (callbacks only hear a message).
     callbackNumber: req.type === 'business-one-way' ? null : result.callerId,
     // When this selection stops placing calls: its number's expiry (one-way: the max age), capped at onboarding expiry.
@@ -146,8 +156,12 @@ In SQLite, use `BEGIN IMMEDIATE` so two requests can't both pass the `NOT EXISTS
 const ALREADY_VALIDATED = 21450;
 
 async function selectOnBehalfOf(user: OnboardedUser, target: string) {
-  if (target !== 'business') return { ok: false, status: 400, reason: 'on_behalf_of_requires_target_business' };
-  const rec = db.get(`SELECT * FROM verified_caller_ids WHERE user_id=?`, user.id);
+  let rec = db.get(`SELECT * FROM verified_caller_ids WHERE user_id=?`, user.id);
+  // The user's number changed since their last verification: take the OLD one off the account first.
+  if (rec && rec.phone_number !== user.phoneNumber && rec.status === 'verified') {
+    if ((await removeVerifiedCallerId(user.id, 'phone_number_changed')) === 'failed') return { ok: false, status: 502, reason: 'old_caller_id_removal_failed' };
+    rec = db.get(`SELECT * FROM verified_caller_ids WHERE user_id=?`, user.id);
+  }
   const same = rec?.phone_number === user.phoneNumber;
   if (same && rec.status === 'verified' && new Date(rec.expires_at) > new Date()) {
     const expiresAt = ttlFromNow(VERIFIED_TTL_DAYS);              // reset the TTL on use
@@ -176,6 +190,23 @@ async function selectOnBehalfOf(user: OnboardedUser, target: string) {
   }
 }
 
+/** Insert or REPLACE the user's verification record: a re-verification must not keep stale SIDs or dates. */
+function upsertVerified(userId: string, row: Record<string, unknown>) {
+  const blank = { status: 'pending', outgoing_caller_id_sid: null, validation_call_sid: null, validation_code: null,
+                  requested_at: new Date().toISOString(), verified_at: null, expires_at: null, removed_at: null };
+  const r = { ...blank, ...row };
+  db.run(`INSERT INTO verified_caller_ids (user_id, phone_number, status, outgoing_caller_id_sid, validation_call_sid, validation_code,
+            requested_at, verified_at, expires_at, removed_at) VALUES (?,?,?,?,?,?,?,?,?,?)
+          ON CONFLICT(user_id) DO UPDATE SET phone_number=excluded.phone_number, status=excluded.status,
+            outgoing_caller_id_sid=excluded.outgoing_caller_id_sid, validation_call_sid=excluded.validation_call_sid,
+            validation_code=excluded.validation_code, requested_at=excluded.requested_at, verified_at=excluded.verified_at,
+            expires_at=excluded.expires_at, removed_at=excluded.removed_at`,
+         userId, r.phone_number, r.status, r.outgoing_caller_id_sid, r.validation_call_sid, r.validation_code,
+         r.requested_at, r.verified_at, r.expires_at, r.removed_at);
+}
+
+const isNotFound = (err: any) => err?.status === 404 || err?.code === 20404;
+
 // POST /caller-id/verification-status (validate the Twilio signature first)
 function onVerificationStatus(form: { CallSid: string; VerificationStatus: 'success' | 'failed'; OutgoingCallerIdSid?: string }) {
   const rec = db.get(`SELECT * FROM verified_caller_ids WHERE validation_call_sid=?`, form.CallSid);
@@ -195,6 +226,7 @@ async function removeVerifiedCallerId(userId: string, reason: string): Promise<'
   const now = new Date().toISOString();
   if (r.status === 'pending') {                                    // close it, so a late "success" is ignored
     db.run(`UPDATE verified_caller_ids SET status='removed', removed_at=?, validation_code=NULL WHERE user_id=?`, now, userId);
+    auditRelease(userId, 'on-behalf-of', r.phone_number, r.phone_number, undefined, `${reason}:released_while_pending`);
     return 'not_on_account';
   }
   const stillNeeded = db.get(`SELECT 1 FROM verified_caller_ids WHERE phone_number=? AND user_id<>? AND status='verified' AND expires_at > ?`,
@@ -206,7 +238,11 @@ async function removeVerifiedCallerId(userId: string, reason: string): Promise<'
       if (sid) await twilio.outgoingCallerIds(sid).remove();
       outcome = sid ? 'removed' : 'already_absent';
     } catch (err: any) {
-      if (err.status !== 404 && err.code !== 20404) return 'failed';   // leave it 'verified': the next sweep retries
+      if (!isNotFound(err)) {
+        // Leave it 'verified' but due now, so the next sweep retries (release failures included).
+        db.run(`UPDATE verified_caller_ids SET expires_at=? WHERE user_id=?`, now, userId);
+        return 'failed';
+      }
       outcome = 'already_absent';
     }
   }
@@ -216,10 +252,16 @@ async function removeVerifiedCallerId(userId: string, reason: string): Promise<'
 }
 
 // Sweeper (every minute; never overlap runs): Twilio never expires caller IDs, so remove them yourself.
-async function removeExpiredCallerIds() {
-  for (const r of db.all(`SELECT user_id FROM verified_caller_ids WHERE status='verified' AND expires_at <= ?`, new Date().toISOString())) {
+async function sweep() {
+  const now = new Date().toISOString();
+  for (const r of db.all(`SELECT user_id FROM verified_caller_ids WHERE status='verified' AND expires_at <= ?`, now)) {
     try { await removeVerifiedCallerId(r.user_id, 'verification_expired'); } catch { /* log; keep sweeping */ }
   }
+  // Housekeeping: routing already checks lease expiry at lookup; this keeps the table honest.
+  db.run(`UPDATE leases SET status='expired', ended_at=? WHERE status='active' AND expires_at <= ?`, now, now);
+  // Pending verifications nobody completed.
+  db.run(`UPDATE verified_caller_ids SET status='failed', validation_code=NULL WHERE status='pending' AND requested_at <= ?`,
+         new Date(Date.now() - 10 * 60_000).toISOString());
 }
 ```
 
@@ -249,9 +291,10 @@ async function buyDedicated(userId: string) {
     db.run(`INSERT INTO dedicated_numbers (phone_number, phone_sid, status, user_id, assigned_at) VALUES (?, ?, 'assigned', ?, ?)`,
            bought.phoneNumber, bought.sid, userId, new Date().toISOString());
   } catch (err) {
-    const winner = db.get(`SELECT phone_number FROM dedicated_numbers WHERE user_id=? AND status='assigned'`, userId);
-    // Give ours back either way: we bought it but couldn't record it. (Log if this remove fails: it's still billed.)
+    // Give ours back FIRST, either way: we bought it but couldn't record it. (Log if this remove fails: it's still billed.)
     await twilio.incomingPhoneNumbers(bought.sid).remove().catch((e) => log.error({ e, sid: bought.sid }, 'orphaned number'));
+    let winner;
+    try { winner = db.get(`SELECT phone_number FROM dedicated_numbers WHERE user_id=? AND status='assigned'`, userId); } catch { /* DB down */ }
     if (!winner) throw err;                                        // not a lost race: a real DB error (-> selector_error)
     return { ok: true, callerId: winner.phone_number };            // UNIQUE(user_id): another request won
   }
@@ -349,7 +392,7 @@ async function checkDestinationLineType(destination: string, target: string) {
   if (cached) return { mode: MODE, source: 'reused', ...cached, restricted: cached.lineType === 'mobile' };
   try {
     const r = await twilio.lookups.v2.phoneNumbers(destination).fetch({ fields: 'line_type_intelligence' });
-    const lti = r.lineTypeIntelligence;                            // camelCase in twilio-node v6
+    const lti = r.lineTypeIntelligence;                            // twilio-node v6 camelCases these fields
     if (lti?.errorCode) return { mode: MODE, source: 'lookup', error: `lookup_error_${lti.errorCode}` };
     if (!r.valid) return { mode: MODE, source: 'lookup', error: 'invalid_number' };
     if (!lti?.type) return { mode: MODE, source: 'lookup', error: 'line_type_unknown' };  // "couldn't check", never "not mobile"
@@ -417,7 +460,7 @@ async function release(userId: string, scope: { type?: CallerIdType; businessNum
       try {
         await twilio.incomingPhoneNumbers(d.phone_sid).remove();     // billing stops
       } catch (err: any) {
-        if (err.status !== 404) { removed = false; failed.push(d.phone_number); }   // keep it assigned (still billed): retry
+        if (!isNotFound(err)) { removed = false; failed.push(d.phone_number); }   // keep it assigned (still billed): retry
       }
       if (removed) {
         db.run(`UPDATE dedicated_numbers SET status='retired', user_id=NULL WHERE phone_number=?`, d.phone_number);
@@ -426,7 +469,7 @@ async function release(userId: string, scope: { type?: CallerIdType; businessNum
     }
   }
   if (!leaseOnly && (!scope.type || scope.type === 'on-behalf-of')) {
-    if ((await removeVerifiedCallerId(userId, reason)) === 'failed') failed.push('verified_caller_id');   // the sweeper retries too
+    if ((await removeVerifiedCallerId(userId, reason)) === 'failed') failed.push('verified_caller_id');   // marked due: the sweeper retries
   }
   // Whole-scenario or everything: revoke what can still place calls, incl. one-way (nothing is held, but a live selection can still call).
   if (!leaseOnly) scope.type ? revoke(`type=?`, scope.type) : revoke(`1=1`);

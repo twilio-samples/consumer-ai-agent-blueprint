@@ -25,11 +25,12 @@ Until your account's **Primary Business Profile is approved in Trust Hub**, Twil
 ## What it does
 
 1. Load the call context by `conferenceName`. Refuse if there's none (`conference_not_found`), the conference hasn't started (`conference_not_started`), or the call isn't bound to a user (`call_not_bound_to_user`; e.g. a call to your main number).
-2. Look up the user's onboarded number. Refuse if it's missing (`user_not_onboarded`), or equals the business's number (`invalid_primary_user_number`). Run this **before** choosing the caller ID, which can have side effects (a one-way pick records a use).
-3. Choose the caller ID for the scenario (below). Refuse if it equals the user's number.
-4. Claim the once-per-call flag, then `conferences(CF).participants.create({ from: callerId, to: userPhone, label: 'primary-user', beep: 'onEnter', earlyMedia: true, endConferenceOnExit: true, statusCallback: …/bridge/status?conferenceName=…, statusCallbackEvent: ['answered', 'completed'] })`.
-5. Record a `bridge.requested` event with the **bridge leg's own** CallSid and from/to (a traceback may arrive about that leg), and update the lease's "last used" time for scenario 2.
-6. **Return a result the LLM turns into a holding line** ("Of course, I'm calling them now…"). Don't also send a fixed line from the server, or it's said twice. Send one yourself only when no LLM is involved.
+2. Look up the user's onboarded number. Refuse if it's missing (`user_not_onboarded`), or equals the business's number (`invalid_primary_user_number`).
+3. **Claim the once-per-call flag** (atomically: see the conference skill's `claimOnce`). A loser stops here, before any side effect.
+4. Choose the caller ID for the scenario (below); it can have side effects (a one-way pick records a use). Refuse if it equals the user's number. **Release the flag on any refusal from here on.**
+5. `conferences(CF).participants.create({ from: callerId, to: userPhone, label: 'primary-user', beep: 'onEnter', earlyMedia: true, endConferenceOnExit: true, statusCallback: …/bridge/status?conferenceName=…, statusCallbackEvent: ['answered', 'completed'] })`.
+6. Record a `bridge.requested` event with the **bridge leg's own** CallSid and from/to (a traceback may arrive about that leg), and update the lease's "last used" time for scenario 2. If `participants.create` throws, record `bridge.failed` (`participant_create_failed`) and release the flag.
+7. **Return a result the LLM turns into a holding line** ("Of course, I'm calling them now…"). Don't also send a fixed line from the server, or it's said twice. Send one yourself only when no LLM is involved.
 
 ## Caller ID per scenario: what the user's phone shows
 
@@ -51,7 +52,7 @@ Until your account's **Primary Business Profile is approved in Trust Hub**, Twil
 | The leg's own **status callback** (`CallStatus` = `busy`, `no-answer`, `failed`, `canceled`) | Failures after dialling |
 | The **conference status callback**: `participant-leave`, label `primary-user`, `ReasonParticipantLeft = participant_add_failed` | Rejections **before** dialling, e.g. **10004**. The leg's own callback **never fires** for these |
 
-On a failure: **always** record `bridge.failed` (with the status, error code and which signal fired). Then, **if the AI is still connected**, clear the once-per-call flag and have the AI tell the business in the live call (send the text into its ConversationRelay session: "I'm sorry, their line is busy. Can I take a message?"). If the call has already ended, there's no one to tell. **De-duplicate by the leg's CallSid** (the conference event carries the failed leg's `CallSid`), since both signals can arrive for one failure.
+On a failure: **always** record `bridge.failed` (with the status, the error code if the signal has one, and which signal fired; the conference event has no error code, so a 10004 rejection appears only as `failed` from the `conference` signal). Then, **if the AI is still connected** (it has a live ConversationRelay socket), clear the once-per-call flag and have the AI tell the business in the live call (send the text into its ConversationRelay session: "I'm sorry, their line is busy. Can I take a message?"). If the call has already ended, there's no one to tell. **De-duplicate by the leg's CallSid** (the conference event carries the failed leg's `CallSid`), since both signals can arrive for one failure.
 
 The conference event arrives on the **same conference status callback** that adds the AI. Route `participant-leave` with label `primary-user` and `participant_add_failed` from there to this handler.
 
@@ -72,18 +73,17 @@ async function bridgePrimaryUser({ conferenceName }: { conferenceName: string })
   if (!ctx) return fail(404, 'conference_not_found');
   if (!ctx.conferenceSid) return fail(409, 'conference_not_started');
   if (!ctx.userId) return fail(409, 'call_not_bound_to_user');
-  if (ctx.bridgeRequestedAt) return { ok: true, alreadyRequested: true };
 
   const user = getOnboardedUser(ctx.userId);                       // server-side; never from the input
   if (!user) return fail(409, 'user_not_onboarded');
-  if (user.phoneNumber === ctx.businessNumber) return fail(409, 'invalid_primary_user_number');   // before any side effect
-  const choice = bridgeCallerId(ctx);                              // table above
-  if (!choice.ok) return choice;
-  if (user.phoneNumber === choice.callerId) return fail(409, 'invalid_primary_user_number');
+  if (user.phoneNumber === ctx.businessNumber) return fail(409, 'invalid_primary_user_number');
 
-  // Claim the flag BEFORE dialling (atomically, if your store allows), so concurrent calls can't both dial.
-  const claimed = await callContext.claim(conferenceName, 'bridgeRequestedAt', new Date().toISOString());
-  if (!claimed) return { ok: true, alreadyRequested: true };
+  // Claim the flag atomically, BEFORE any side effect, so concurrent calls can't both dial (or both record a pool use).
+  if (!(await callContext.claimOnce(conferenceName, 'bridgeRequestedAt'))) return fail(409, 'bridge_already_requested');
+  const releaseFlag = () => callContext.update(conferenceName, (c) => ({ ...c, bridgeRequestedAt: undefined }));
+  const choice = bridgeCallerId(ctx);                              // table above (may record a one-way use)
+  if (!choice.ok) { await releaseFlag(); return choice; }
+  if (user.phoneNumber === choice.callerId) { await releaseFlag(); return fail(409, 'invalid_primary_user_number'); }
   try {
     const p = await twilio.conferences(ctx.conferenceSid).participants.create({
       from: choice.callerId, to: user.phoneNumber, label: 'primary-user',
@@ -94,7 +94,8 @@ async function bridgePrimaryUser({ conferenceName }: { conferenceName: string })
     recordEvent({ type: 'bridge.requested', conferenceName, callSid: p.callSid, from: choice.callerId, to: user.phoneNumber });
     return { ok: true, callSid: p.callSid, message: 'Dialling them now; tell the business to hold.' };
   } catch {
-    await callContext.update(conferenceName, (c) => ({ ...c, bridgeRequestedAt: undefined }));   // allow another try
+    recordEvent({ type: 'bridge.failed', conferenceName, data: { status: 'participant_create_failed', source: 'create' } });
+    await releaseFlag();                                           // allow another try
     return fail(502, 'participant_create_failed');
   }
 }
@@ -113,15 +114,12 @@ const FAILURE_MESSAGES = {
   busy: "I'm sorry, their line is busy right now. Can I help with anything else, or take a message for them?",
   'no-answer': "I'm sorry, they didn't pick up. Can I help with anything else, or take a message for them?",
 };
-const announced = new Set<string>();                               // per leg CallSid (use the call context across nodes)
-
 // Called from BOTH the leg's status callback and the conference participant_add_failed event.
-async function onBridgeLegFailed(conferenceName: string, legCallSid: string, status: string, errorCode?: string) {
-  if (announced.has(legCallSid)) return;
-  announced.add(legCallSid);
-  recordEvent({ type: 'bridge.failed', conferenceName, callSid: legCallSid, data: { status, errorCode } });   // always
+async function onBridgeLegFailed(conferenceName: string, legCallSid: string, status: string, errorCode?: string, source = 'leg') {
+  if (!(await callContext.claimOnce(conferenceName, `bridgeFailure:${legCallSid}`))) return;   // de-dup in the call context
+  recordEvent({ type: 'bridge.failed', conferenceName, callSid: legCallSid, data: { status, errorCode, source } });   // always
   const ctx = await callContext.get(conferenceName);
-  if (!ctx?.agentRelayCallSid) return;                             // call already over, or the AI left: no one to tell
+  if (!ctx || !hasLiveSession(ctx.agentRelayCallSid)) return;     // call over, or the AI left: no one to tell
   await callContext.update(conferenceName, (c) => ({ ...c, bridgeRequestedAt: undefined }));   // allow another try
   const say = FAILURE_MESSAGES[status] ?? "I'm sorry, I wasn't able to connect them just now. Can I help with anything else, or take a message for them?";
   await speakInSession(conferenceName, say);                       // ConversationRelay { type: 'text', token: say, last: true }

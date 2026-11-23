@@ -1,6 +1,8 @@
 # Reference code
 
-TypeScript with the `twilio` Node SDK, framework-neutral. `context` is a key-value store (memory or Redis) keyed by the conference name. `PUBLIC_DOMAIN` is the host Twilio calls. Validate every Twilio webhook's signature before the handler runs.
+TypeScript with the `twilio` Node SDK, framework-neutral. `context` is a key-value store (memory or Redis) keyed by the conference name, with `get`, `set`, `update(name, fn)`, `delete`, and an **atomic** `claimOnce(name, key) -> boolean` (true only for the first caller). `PUBLIC_DOMAIN` is the host Twilio calls. Validate every Twilio webhook's signature before the handler runs.
+
+`resolveRoute(form, selectionId)` comes from the caller-ID skill. It returns `{ kind: 'agent', userId?, scenario?, leaseId?, purpose?, storedGreeting? }` (an unbound call to your main number has no `userId`), or `{ kind: 'message', say }` for a shared-number message.
 
 ## 1. Answer webhook: put the business leg in a conference
 
@@ -23,7 +25,7 @@ async function answer(form: Record<string, string>, query: Record<string, string
     businessNumber: direction === 'inbound' ? form.From : form.To,  // the other party
     ourNumber: direction === 'inbound' ? form.To : form.From,       // our number on this call
     greeting: 'welcomeGreeting' in query ? query.welcomeGreeting : route.storedGreeting,   // '' (silence) must survive
-    params, agentAttempts: 0, agentLegs: {}, handledAgentFailures: [], createdAt: new Date().toISOString(),
+    params, agentAttempts: 0, agentLegs: {}, createdAt: new Date().toISOString(),
   }, { ttlSeconds: 4 * 3600 });
 
   const vr = new twilio.twiml.VoiceResponse();
@@ -50,12 +52,14 @@ async function conferenceStatus(form: Record<string, string>) {
       break;
     case 'participant-join':
       if (form.ParticipantLabel === 'customer') await addAgent(name, form.ConferenceSid);
-      if (form.ParticipantLabel === 'primary-user') await onBridgedUserJoined(name);        // e.g. leave_call hand-over
+      // The bridged user answered: hand over (an LLM may decide instead; without one, do it here).
+      if (form.ParticipantLabel === 'primary-user') await leaveCall({ conferenceName: name, farewell: "Now connecting you with them, I'll leave you to it, goodbye." });
       break;
     case 'participant-leave':
       if (form.ReasonParticipantLeft !== 'participant_add_failed') break;
       if (form.ParticipantLabel === 'ai-agent') await agentFailed(name, form.ConferenceSid, form.CallSid);
-      if (form.ParticipantLabel === 'primary-user') await onBridgeLegFailed(name, form.CallSid, 'failed');   // bridge skill
+      // No error code on this event: a pre-dial rejection (e.g. 10004) shows only as 'failed' here.
+      if (form.ParticipantLabel === 'primary-user') await onBridgeLegFailed(name, form.CallSid, 'failed', undefined, 'conference');   // bridge skill
       break;
     case 'conference-end':
       await context.delete(name);
@@ -81,13 +85,13 @@ async function addAgent(name: string, conferenceSid: string) {
 
 /** Handle each failed AI leg once; ignore stale failures; retry once; apologise once. */
 async function agentFailed(name: string, conferenceSid: string, failedLeg: string) {
+  if (!(await context.claimOnce(name, `agentFailure:${failedLeg}`))) return;   // atomic: duplicate webhooks stop here
   const ctx = await context.get(name);
-  if (!ctx || ctx.apologised || ctx.handledAgentFailures.includes(failedLeg)) return;
-  await context.update(name, (c) => ({ ...c, handledAgentFailures: [...c.handledAgentFailures, failedLeg] }));
+  if (!ctx) return;
   const attempt = ctx.agentLegs?.[failedLeg] ?? ctx.agentAttempts;     // a create() failure is the latest attempt
   if (attempt < ctx.agentAttempts) return;                            // stale: a newer attempt is already under way
   if (ctx.agentAttempts < MAX_AGENT_ATTEMPTS) return addAgent(name, conferenceSid);
-  await context.update(name, (c) => ({ ...c, apologised: true }));
+  if (!(await context.claimOnce(name, 'apologised'))) return;          // apologise once
   await twilio.calls(name).update({                                  // give up: apologise on the business leg
     twiml: `<Response><Say>Sorry, we're unable to connect you right now. Please try your call again later.</Say><Hangup/></Response>`,
   });
@@ -115,6 +119,8 @@ async function agentTwiml(form: Record<string, string>, query: Record<string, st
 
 // WebSocket: { type: 'setup', callSid, customParameters: { conferenceName } }
 //   -> const ctx = await context.get(msg.customParameters.conferenceName); attach it to the session
+//   -> sessionsByCallSid.set(msg.callSid, ws); on ws 'close': sessionsByCallSid.delete(msg.callSid)
+//   Tell the LLM the conference name (system prompt / tool context) so it can pass it to tools.
 
 // POST /conference/agent-relay-ended  (the <Connect action>)
 function agentRelayEnded(form: Record<string, string>) {
