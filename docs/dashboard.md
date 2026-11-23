@@ -25,7 +25,11 @@ It opens on the **Guide** tab. Summary tiles sit above every tab.
 
 ### Guide tab
 
-Infographics of the flows:
+Two sub-tabs:
+- **How it works:** what the blueprint is for, and infographics of the flows (below).
+- **Architecture:** the [interactive architecture page](diagrams/architecture-interactive.html), embedded. Pick a walk-through (onboarding, an outbound call, a callback, bridging, a traceback) and step through it. **Open full screen** opens it at `/dashboard/architecture`.
+
+How it works:
 - **Outbound:** onboard user → select caller ID → make call.
 - **Callbacks, one per scenario:**
   - **1 · On behalf of:** goes straight to the user's own phone; Twilio isn't involved.
@@ -108,7 +112,8 @@ The leased pool and the one-way pool, side by side.
 ```
 src/custom-routes/dashboard/
   index.ts            registers the routes below
-  page.ts             GET /dashboard, /dashboard/app/*   (public; allow-listed files only)
+  page.ts             GET /dashboard, /dashboard/app/*   (public; allow-listed files only),
+                      /dashboard/architecture            (public; serves docs/diagrams/architecture-interactive.html)
   stats.ts            GET /dashboard/api/stats           (tiles)
   users.ts            GET /dashboard/api/users           (management rows)
   audit.ts            GET /dashboard/api/audit/{selections,calls,leases,events}, /dashboard/api/calls/active,

@@ -30,7 +30,7 @@ The AI's "brain" is a placeholder: it replies with a fixed message saying it isn
 
 [![Architecture: the business and consumer on the phone, Twilio (Verify, Lookup, numbers, conference, ConversationRelay), this app (platform API, call routing, agent tools, state) and your AI platform](docs/diagrams/architecture-overview.png)](docs/diagrams/architecture-interactive.html)
 
-**Interactive version:** [docs/diagrams/architecture-interactive.html](docs/diagrams/architecture-interactive.html) walks through onboarding a user, an outbound call, a business calling back, and bridging the user in, one step at a time: what lights up, what's sent, and what changes. Open it in a browser from your clone (GitHub only shows the HTML source).
+**Interactive version:** [docs/diagrams/architecture-interactive.html](docs/diagrams/architecture-interactive.html) walks through onboarding a user, an outbound call (including the destination line-type check), a business calling back, bridging the user in, and answering a traceback, one step at a time: what lights up, what's sent, and what changes. Open it in a browser from your clone (GitHub only shows the HTML source).
 
 1. **Onboard:** your platform onboards the user once, and the check results are stored against an `externalCustomerId`.
 2. **Pick a caller ID:** before a call, the AI asks `/caller-id/selection`.

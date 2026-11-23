@@ -1,5 +1,9 @@
 /**
- * Guide: what the solution is for, then how calls flow as simple infographics.
+ * Guide, two sub-tabs:
+ *   How it works   what the solution is for, then how calls flow as simple infographics
+ *   Architecture   the interactive architecture page (docs/diagrams), embedded
+ *
+ * How it works:
  *   Outbound: onboard user -> select caller ID -> make call
  *   Inbound:
  *     1 own number -> straight to the consumer (no Twilio)
@@ -7,6 +11,7 @@
  *     3 one-way   -> shared-number notice
  *     4 dedicated -> conference with the agent
  */
+import { useState } from 'react';
 import { html } from '../lib/ui.js';
 
 const SHARED_NOTICE =
@@ -53,7 +58,35 @@ function Fork({ before, question, yes, no }) {
 const CONFERENCE = { tone: 'good', title: 'Conference with the AI agent', detail: 'acting for the right user' };
 const NOTICE = { tone: 'notice', title: 'Shared-number notice', detail: SHARED_NOTICE };
 
+const VIEWS = [
+  ['flows', 'How it works'],
+  ['architecture', 'Architecture'],
+];
+
+/** The interactive architecture page (docs/diagrams), served by the dashboard and embedded here. */
+function Architecture() {
+  return html`
+    <p class="small muted">
+      Pick a walk-through to see what lights up at each step, what's sent and what changes.${' '}
+      <a href="/dashboard/architecture" target="_blank" rel="noopener">Open full screen</a>
+    </p>
+    <iframe class="guide-frame" src="/dashboard/architecture?embed" title="Interactive architecture"></iframe>
+  `;
+}
+
 export function GuideTab() {
+  const [view, setView] = useState('flows');
+  return html`
+    <nav class="subtabs">
+      ${VIEWS.map(
+        ([id, label]) => html`<button key=${id} class=${`subtab${id === view ? ' subtab-active' : ''}`} onClick=${() => setView(id)}>${label}</button>`,
+      )}
+    </nav>
+    ${view === 'architecture' ? html`<${Architecture} />` : html`<${Flows} />`}
+  `;
+}
+
+function Flows() {
   return html`
     <section class="guide">
       <div class="guide-intro">

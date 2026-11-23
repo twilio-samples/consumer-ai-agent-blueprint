@@ -2,6 +2,7 @@
  * Serves the dashboard SPA:
  *   GET /dashboard              index.html
  *   GET /dashboard/app/<file>   the app's ES modules / CSS
+ *   GET /dashboard/architecture docs/diagrams/architecture-interactive.html (Guide > Architecture)
  *
  * No build step: the app is plain ES modules using React + htm from a CDN.
  * Files are served from an explicit allow-list only (no path traversal), read
@@ -22,6 +23,13 @@ import { DASHBOARD_PATHS } from './.utils/paths.js';
 const log = createChildLogger('dashboard-page');
 
 const APP_DIR = join(dirname(fileURLToPath(import.meta.url)), 'app');
+
+/**
+ * The architecture page stays in docs/diagrams (its one source; also linked
+ * from the README). Three levels up is the repo root from both
+ * src/custom-routes/dashboard and dist/custom-routes/dashboard.
+ */
+const ARCHITECTURE_PAGE = join(dirname(fileURLToPath(import.meta.url)), '../../../docs/diagrams/architecture-interactive.html');
 
 const CONTENT_TYPES: Record<string, string> = {
   '.js': 'text/javascript; charset=utf-8',
@@ -73,6 +81,16 @@ async function sendFile(reply: FastifyReply, relative: string): Promise<FastifyR
 
 export function registerPageRoutes(app: FastifyInstance, _ctx: RouteContext): void {
   app.get(DASHBOARD_PATHS.page, (_req, reply) => sendFile(reply, 'index.html'));
+  // Public like the page itself: a static diagram with no data in it.
+  app.get(DASHBOARD_PATHS.architecture, async (_req, reply) => {
+    try {
+      const body = await readFile(ARCHITECTURE_PAGE, 'utf8');
+      return reply.header('cache-control', 'no-store').type('text/html; charset=utf-8').send(body);
+    } catch (err) {
+      log.error({ err, file: ARCHITECTURE_PAGE }, 'Architecture page missing');
+      return reply.code(404).send({ error: 'not_found' });
+    }
+  });
   app.get(DASHBOARD_PATHS.asset, (req: FastifyRequest<{ Params: { '*': string } }>, reply) =>
     sendFile(reply, req.params['*']),
   );

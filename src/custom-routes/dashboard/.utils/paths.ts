@@ -8,6 +8,8 @@
 export const DASHBOARD_PATHS = {
   page: '/dashboard',
   asset: '/dashboard/app/*',
+  /** The interactive architecture page (docs/diagrams), embedded in Guide > Architecture. */
+  architecture: '/dashboard/architecture',
   stats: '/dashboard/api/stats',
   users: '/dashboard/api/users',
   auditSelections: '/dashboard/api/audit/selections',

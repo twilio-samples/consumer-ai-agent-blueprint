@@ -6,6 +6,7 @@
   One source for both diagrams:
     open this file              interactive walk-throughs
     open with #static           the plain diagram (screenshotted to architecture-overview.png)
+    open with ?embed            without its title block (the dashboard's Guide > Architecture tab)
   Layout lives in NODES / EDGES below; walk-throughs in FLOWS.
 -->
 <style>
@@ -79,11 +80,13 @@ pre{font:11.5px/1.55 ui-monospace,Menlo,monospace;color:#CFE3FF;white-space:pre-
 .pill.on text{fill:#fff!important}
 
 body.static .stick,body.static .howto{display:none}
+body.embed .intro{display:none}
+body.embed .wrap{padding:18px 20px 32px}
 </style></head>
 <body><div class="wrap">
-<div class="eyebrow">Twilio · Consumer AI agents</div>
+<div class="intro"><div class="eyebrow">Twilio · Consumer AI agents</div>
 <h1>An AI agent that calls businesses on a person's behalf</h1>
-<p class="sub">Your AI platform onboards a user, picks the caller ID for each call, and places it through this app. Every call runs in a Twilio conference: the business, the AI (through ConversationRelay), and, when needed, the user bridged in. This app holds the routing, the caller-ID inventory and the audit trail; your LLM plugs in as the brain.</p>
+<p class="sub">Your AI platform onboards a user, picks the caller ID for each call, and places it through this app. Every call runs in a Twilio conference: the business, the AI (through ConversationRelay), and, when needed, the user bridged in. This app holds the routing, the caller-ID inventory and the audit trail; your LLM plugs in as the brain.</p></div>
 
 <div class="stick"><div class="ctl">
   <div class="seg" role="radiogroup" aria-label="Walk-through"><span class="seglbl">Walk through</span><span id="flowbtns"></span></div>
@@ -151,9 +154,9 @@ const NODES = [
   { id: 'consumer', x: 54, y: 450, w: 166, h: 150, icon: 'user', eyebrow: 'Primary user', title: 'Consumer', desc: ['The person the AI acts', 'for. Onboarded with an', 'OTP; bridged into a call', 'on request.'] },
 
   // Twilio
-  { id: 'checks', x: 290, y: 104, w: 542, h: 141, icon: 'shield', eyebrow: 'Onboarding checks', title: 'Verify + Lookup', boxes: [
+  { id: 'checks', x: 290, y: 104, w: 542, h: 141, icon: 'shield', eyebrow: 'Onboarding + destination checks', title: 'Verify + Lookup', boxes: [
       { x: 306, y: 168, w: 250, title: 'Verify', desc: 'OTP by SMS or call: proves possession' },
-      { x: 568, y: 168, w: 250, title: 'Lookup', desc: 'Line type; optional SIM swap + identity' } ] },
+      { x: 568, y: 168, w: 250, title: 'Lookup', desc: 'Line type of users + call destinations' } ] },
   { id: 'voice', x: 290, y: 270, w: 542, h: 110, icon: 'hash', eyebrow: 'Programmable Voice', title: 'Phone numbers', desc: ['Main number · leased pool (scenario 2) · one-way pool (3) · dedicated (4).', 'Every number answers on this app\'s /twiml.'] },
   { id: 'conf', x: 290, y: 410, w: 542, h: 150, icon: 'users', eyebrow: 'Every call', title: 'Conference', desc: ['Named after the business leg\'s CallSid. Anyone hanging up ends it,', 'unless the AI leaves with leave_call.'],
     pills: [ { id: 'p-biz', x: 306, y: 512, w: 164, t: 'business · customer' }, { id: 'p-ai', x: 480, y: 512, w: 164, t: 'AI · ai-agent' }, { id: 'p-user', x: 654, y: 512, w: 164, t: 'consumer · primary-user' } ] },
@@ -161,13 +164,13 @@ const NODES = [
   { id: 'callerid', x: 290, y: 740, w: 542, h: 110, icon: 'badge', eyebrow: 'Scenario 1 · on behalf of', title: 'Verified caller IDs', desc: ['The user\'s own number, verified on the account with a one-time call,', 'so calls can show it. Removed automatically when it expires.'] },
 
   // This app
-  { id: 'api', x: 960, y: 104, w: 384, h: 236, icon: 'server', eyebrow: 'REST API · bearer DASHBOARD_API_KEY', title: 'Platform API', desc: ['validate-authority → pool selectors → audit'],
-    pills: [ { id: 'r-onboard', y: 192, t: '/onboarding/*' }, { id: 'r-select', y: 220, t: '/caller-id/selection' }, { id: 'r-call', y: 248, t: '/functions/place-outbound-call' }, { id: 'r-release', y: 276, t: '/caller-id/release' }, { id: 'r-prov', y: 304, t: '/provisioning/*' } ] },
+  { id: 'api', x: 960, y: 104, w: 384, h: 236, icon: 'server', eyebrow: 'REST API · bearer DASHBOARD_API_KEY', title: 'Platform API', desc: ['line-type check → validate-authority → selectors → audit'],
+    pills: [ { id: 'r-onboard', y: 192, t: '/onboarding/*' }, { id: 'r-select', y: 220, t: '/caller-id/selection' }, { id: 'r-call', y: 248, t: '/functions/place-outbound-call' }, { id: 'r-release', y: 276, t: '/caller-id/release · /provisioning/*' }, { id: 'r-trace', y: 304, t: '/dashboard/api/traceback' } ] },
   { id: 'hooks', x: 960, y: 355, w: 384, h: 170, icon: 'route', eyebrow: 'Twilio webhooks · signature checked', title: 'Call routing',
     pills: [ { id: 'r-twiml', y: 410, t: '/twiml · who is this call for?' }, { id: 'r-status', y: 438, t: '/conference/status' }, { id: 'r-agent', y: 466, t: '/conference/agent-twiml' }, { id: 'r-ws', y: 494, t: '/ws · ConversationRelay session' } ] },
   { id: 'agent', x: 960, y: 540, w: 384, h: 168, icon: 'bot', eyebrow: 'Agent · onMessageReady', title: 'Agent + tools', desc: ['Placeholder reply until your LLM is plugged in.'],
     pills: [ { id: 't-bridge', y: 618, t: 'bridge_primary_user' }, { id: 't-end', y: 646, t: 'end_call' }, { id: 't-leave', y: 674, t: 'leave_call' } ] },
-  { id: 'db', x: 960, y: 724, w: 384, h: 126, icon: 'db', eyebrow: 'State', title: 'SQLite + call cache', desc: ['Users and checks · pools, leases, dedicated numbers', '· caller-ID selections (audit) · call attempts · events'] },
+  { id: 'db', x: 960, y: 724, w: 384, h: 126, icon: 'db', eyebrow: 'State', title: 'SQLite + call cache', desc: ['Users and checks · pools, leases, dedicated numbers', '· caller-ID selections (audit, purpose, consent snapshot)', '· call attempts · events (call timelines, traceback)'] },
 
   // Your platform
   { id: 'llm', x: 1402, y: 104, w: 202, h: 176, icon: 'spark', accent: '#2BD4A0', eyebrow: 'Bring your own', title: 'AI platform', desc: ['Your app + LLM.', 'Onboards users, picks', 'caller IDs, places calls,', 'decides when to use', 'the tools.'] },
@@ -203,8 +206,10 @@ const FLOWS = {
       on: ['llm', 'api', 'e-api', 'r-onboard', 'db', 'checks', 'e-checks'], pay: 'POST /onboarding/verify-otp\n{ "externalCustomerId": "cust_123", "code": "482910" }\n-> { "user": { "checks": { "possession": { "status": "approved" } } } }', st: { otp: 'Approved', user: 'Onboarded (90 days)' } },
   ] },
   outbound: { label: 'AI calls a business', steps: [
-    { o: 'Number leased for 2 hours', s: 'Select', t: 'Pick a caller ID', d: 'Scenario 2 (business two-way with proxy): <code>validate-authority</code> checks the user is onboarded, then a number is leased to this user for this business. The decision is audited.',
-      on: ['llm', 'api', 'e-api', 'r-select', 'db'], pay: 'POST /caller-id/selection\n{ "type": "business-with-proxy",\n  "externalCustomerId": "cust_123",\n  "destination": "+18005550199",\n  "leaseTtlSeconds": 7200,\n  "purpose": "quote for gutter cleaning" }\n-> 201 { "selectionId": "CS...", "callerId": "+1559..." }', st: { call: 'Not started', callerid: 'Leased +1559... (2h)' } },
+    { o: 'Destination checked: not a mobile', s: 'Check', t: 'Is the business on a mobile?', d: 'Before handing out a number, Lookup checks the destination\'s line type. An AI voice calling a mobile may need prior consent (TCPA), so a mobile is flagged (or refused in <code>deny</code> mode). The result is reused for 30 days.',
+      on: ['llm', 'api', 'e-api', 'r-select', 'checks', 'e-checks'], pay: 'POST /caller-id/selection\n{ "type": "business-with-proxy",\n  "externalCustomerId": "cust_123",\n  "destination": "+18005550199",\n  "leaseTtlSeconds": 7200,\n  "purpose": "quote for gutter cleaning" }\n\nlookups.v2.phoneNumbers(+1800...).fetch({\n  fields: "line_type_intelligence" })\n-> { type: "tollFree" }   (mobile -> destination_is_mobile)', st: { call: 'Not started', lookup: 'Destination: tollFree' } },
+    { o: 'Number leased for 2 hours', s: 'Select', t: 'Pick a caller ID', d: 'Scenario 2 (business two-way with proxy): <code>validate-authority</code> checks the user is onboarded, then a number is leased to this user for this business. The decision is audited with its purpose and a snapshot of the user\'s consent evidence.',
+      on: ['api', 'r-select', 'db'], pay: '-> 201 { "selectionId": "CS...", "callerId": "+1559...",\n         "authority": { "reasons": [] } }\n\naudit: purpose, line type, consent snapshot\n  { termsVersion, possessionApprovedAt, verificationSid }', st: { callerid: 'Leased +1559... (2h)' } },
     { o: 'Business phone ringing', s: 'Dial', t: 'Place the call', d: 'The caller ID always comes from the selection. Twilio dials the business; every attempt is audited.',
       on: ['llm', 'api', 'e-api', 'r-call', 'e-place', 'voice', 'e-biz', 'business'], pay: 'POST /functions/place-outbound-call\n{ "selectionId": "CS...", "to": "+18005550199",\n  "params": { "welcomeGreeting": "" } }\n\ncalls.create({ from: "+1559...", to: "+1800...",\n  url: "/twiml?selectionId=CS...&welcomeGreeting=" })', st: { call: 'Ringing' } },
     { o: 'Business in the conference', s: 'Answer', t: 'The business answers', d: '<code>/twiml</code> works out who the call is for from the selection, then puts the business leg into a conference named after its CallSid.',
@@ -231,6 +236,14 @@ const FLOWS = {
       on: ['consumer', 'e-user', 'conf', 'p-user', 'e-status', 'hooks', 'r-status', 'agent', 't-leave'], pay: 'POST /conference/status\n  StatusCallbackEvent=participant-join\n  ParticipantLabel=primary-user', st: { user: 'On the call' } },
     { o: 'AI gone, the two keep talking', s: 'Leave', t: 'The AI hands over and leaves', d: 'It turns off its own end-on-exit, says goodbye, and ends its ConversationRelay session gracefully. The business and consumer keep talking.',
       on: ['agent', 't-leave', 'hooks', 'e-status', 'conf', 'p-ai', 'cr', 'e-ws', 'r-ws'], pay: 'participants(CA-ai).update({ endConferenceOnExit: false })\n\n<- { "type": "text", "token": "Now connecting you with the original\n      consumer, I\'ll leave you to it, goodbye.", "last": true }\n<- { "type": "end", "handoffData": "{\\"reason\\":\\"leave_call\\"}" }', st: { agent: 'Left the call', call: 'Business + consumer' } },
+  ] },
+  traceback: { label: 'Answer a traceback', steps: [
+    { o: 'Request received', s: 'Request', t: 'A carrier asks about a call', d: 'A traceback request names the calling number, the called number and a time, months later. Search by those, or by any leg\'s CallSid. Also on the dashboard (Audit → Traceback) and <code>npm run traceback</code>.',
+      on: ['llm', 'api', 'e-api', 'r-trace'], pay: 'GET /dashboard/api/traceback\n  ?from=+1559...&to=+18005550199\n  &at=2026-11-20T15:04:00Z&window=30', st: { call: 'Searching', user: '—', callerid: '—' } },
+    { o: 'Call found', s: 'Find', t: 'Find the call', d: 'Outbound dials, inbound callbacks and bridge legs are all searched, so a request about any leg finds the whole call.',
+      on: ['api', 'r-trace', 'db'], pay: 'outbound_call_attempts  caller_id=+1559...  destination=+1800...\nevents  call.received / bridge.requested  near 15:04Z\n-> conference CA...  (one call, several legs)', st: { call: 'CA... found' } },
+    { o: 'Who, for whom, and why', s: 'Answer', t: 'Who it was for, and on what authority', d: 'The selection that authorised it, its purpose and destination check, and the user\'s consent evidence: a snapshot taken at the time, so it survives the user being deleted. Then the call\'s timeline.',
+      on: ['api', 'r-trace', 'db', 'llm', 'e-api'], pay: '{ "purpose": "quote for gutter cleaning",\n  "selection": { "type": "business-with-proxy", "allowed": true },\n  "user": { "externalCustomerId": "cust_123",\n    "consentSource": "selection_snapshot",\n    "consent": { "termsVersion": "v1",\n      "possessionApprovedAt": "...", "verificationSid": "VE..." } },\n  "timeline": [ "call.received", "agent.connected", ... ] }', st: { callerid: 'Selection CS... (allowed)', user: 'cust_123 · consent snapshot' } },
   ] },
 };
 
@@ -327,6 +340,7 @@ drawLabels();
 // Walk-throughs
 // ---------------------------------------------------------------------------
 if (location.hash === '#static') document.body.classList.add('static');
+if (new URLSearchParams(location.search).has('embed')) document.body.classList.add('embed');
 
 let flow = null, step = -1, state = { ...INIT };
 const $ = (id) => document.getElementById(id);
