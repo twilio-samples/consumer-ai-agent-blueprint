@@ -63,7 +63,7 @@ npm run dev        # then open the dashboard URL setup printed
 
 Using Claude Code? The repo ships skills for setup, domain updates, call diagnosis, tracebacks and a smoke test (`.claude/skills/`), plus a `CLAUDE.md`.
 
-**Building this into your own product with a coding agent?** The repo also ships a Claude Code plugin of *build* skills ([plugin/](plugin/README.md)): onboarding, caller ID, conference calls, bridging, guard rails and traceback:
+**Building this into your own product with a coding agent?** The repo also ships a Claude Code plugin of *build* skills ([plugin/](plugin/README.md)): onboarding, caller ID, conference calls, bridging, guard rails and traceback. **[docs/building-with-skills.md](docs/building-with-skills.md)** walks through building a fresh repo with them:
 
 ```
 /plugin install consumer-ai-agent --marketplace twilio-demos/consumer-ai-agent-blueprint
@@ -91,7 +91,7 @@ Using Claude Code? The repo ships skills for setup, domain updates, call diagnos
 - [Extending](docs/concepts/extending.md): every hook and how to add routes
 
 **Reference:**
-- [Quickstart](docs/quickstart.md) · [Configuration](docs/configuration.md) · [Provisioning](docs/provisioning.md) · [Twilio approvals](docs/twilio-approvals.md) · [TODO](docs/todo.md)
+- [Quickstart](docs/quickstart.md) · [Build your own app with the skills](docs/building-with-skills.md) · [Configuration](docs/configuration.md) · [Provisioning](docs/provisioning.md) · [Twilio approvals](docs/twilio-approvals.md) · [TODO](docs/todo.md)
 
 ## Demo limits
 

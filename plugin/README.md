@@ -13,6 +13,8 @@ Skills that teach a coding agent to **build** the pieces of a consumer AI agent 
 
 They reference each other by name: onboarding feeds caller ID; caller ID's selection drives the conference call; bridging needs a conference call; guard rails and traceback cut across all of them.
 
+**Building a fresh repo with these?** Follow [docs/building-with-skills.md](../docs/building-with-skills.md): install, the build order with a prompt for each step, testing without spending money, the Twilio resources to create, and a real smoke test.
+
 ## Install
 
 ```
