@@ -5,12 +5,14 @@
  *   Selections     every caller-ID decision (granted / denied / pending / released)
  *   Calls          every place-outbound-call attempt
  *   Events         lifecycle log, filterable; click a conference to see its timeline
+ *   Traceback      find a call by CallSid or numbers + time; who it was for and on what authority
  */
 import { useState } from 'react';
 import { api } from '../lib/api.js';
 import { errorText, formatTime, relative, scenarioLabel } from '../lib/format.js';
 import { usePolling } from '../lib/hooks.js';
 import { Badge, Button, Empty, JsonBlock, Notice, html } from '../lib/ui.js';
+import { TracebackView } from './TracebackView.js';
 
 const VIEWS = [
   ['active', 'Active calls'],
@@ -18,6 +20,7 @@ const VIEWS = [
   ['selections', 'Caller-ID selections'],
   ['calls', 'Outbound attempts'],
   ['events', 'Events'],
+  ['traceback', 'Traceback'],
 ];
 
 function ActiveCalls() {
@@ -187,6 +190,7 @@ export function AuditTab({ onChange }) {
       ${view === 'selections' && html`<${Selections} />`}
       ${view === 'calls' && html`<${Calls} />`}
       ${view === 'events' && html`<${Events} />`}
+      ${view === 'traceback' && html`<${TracebackView} />`}
     </section>
   `;
 }

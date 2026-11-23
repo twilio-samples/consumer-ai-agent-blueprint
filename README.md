@@ -59,8 +59,9 @@ npm run dev        # then open the dashboard URL setup printed
 | `npm run update-domain` | Re-points every webhook after your tunnel's host changes |
 | `npm run diagnose` | Explains the last call: events, call legs, webhooks, Twilio alerts |
 | `npm run reconcile` | Clears calls stuck as "active" after the server was killed mid-call (also runs at startup) |
+| `npm run traceback` | Answers a traceback request: finds a call by its numbers and time, and shows who it was for, what authorised it and the consent evidence |
 
-Using Claude Code? The repo ships skills for setup, domain updates, call diagnosis and a smoke test (`.claude/skills/`), plus a `CLAUDE.md`.
+Using Claude Code? The repo ships skills for setup, domain updates, call diagnosis, tracebacks and a smoke test (`.claude/skills/`), plus a `CLAUDE.md`.
 
 **[docs/quickstart.md](docs/quickstart.md)** has the full walkthrough, including the curl steps an AI platform would use.
 
@@ -80,6 +81,7 @@ Using Claude Code? The repo ships skills for setup, domain updates, call diagnos
 - [Call context](docs/concepts/call-context.md): how per-call data reaches the AI
 - [Storage](docs/concepts/storage.md): SQLite, migrations, the in-memory cache
 - [Logging](docs/concepts/logging.md)
+- [Traceback](docs/concepts/traceback.md): answering "who originated this call?", and what's kept to do it
 - [Extending](docs/concepts/extending.md): every hook and how to add routes
 
 **Reference:**

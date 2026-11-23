@@ -74,6 +74,16 @@ function signalsFor(onboarding: OnboardingUser | undefined, destination: Destina
     swappedInPeriod: onboarding.checkDetails.simSwap?.swappedInPeriod ?? null,
     deviceIntel: onboarding.deviceIntelStatus,
     lineType: onboarding.lineType,
+    // Consent evidence for tracebacks, kept here because deleting the user removes
+    // their onboarding record. No raw personal data (the phone number stays out).
+    consent: {
+      termsVersion: onboarding.termsVersion,
+      termsAcceptedAt: onboarding.termsAcceptedAt,
+      onboardedAt: onboarding.createdAt,
+      possessionApprovedAt: onboarding.checkDetails.possession?.approvedAt ?? null,
+      possessionChannel: onboarding.checkDetails.possession?.channel ?? null,
+      verificationSid: onboarding.checkDetails.possession?.verificationSid ?? null,
+    },
   };
 }
 

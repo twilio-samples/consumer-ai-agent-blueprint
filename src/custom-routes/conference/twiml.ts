@@ -79,6 +79,9 @@ export function registerTwimlRoute(app: FastifyInstance, { config }: RouteContex
           scenario: route.kind === 'agent' ? route.scenario : undefined,
           isLeaseCallback: route.kind === 'agent' ? route.isLeaseCallback : undefined,
           answeredBy: body.AnsweredBy,
+          // Outbound: what the selection's destination check found (e.g. destination_is_mobile).
+          destinationLineType: route.kind === 'agent' ? route.destinationCheck?.lineType : undefined,
+          destinationFlags: route.kind === 'agent' && route.destinationCheck?.flags.length ? route.destinationCheck.flags : undefined,
         },
       });
 

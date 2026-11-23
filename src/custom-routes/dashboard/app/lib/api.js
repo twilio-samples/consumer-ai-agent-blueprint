@@ -46,6 +46,7 @@ export const api = {
   auditSelections: () => get('/dashboard/api/audit/selections?limit=300'),
   auditCalls: () => get('/dashboard/api/audit/calls?limit=300'),
   auditLeases: () => get('/dashboard/api/audit/leases'),
+  traceback: (query) => get(`/dashboard/api/traceback?${new URLSearchParams(query)}`),
   auditEvents: (filter = {}) => get(`/dashboard/api/audit/events?${new URLSearchParams({ limit: '300', ...filter })}`),
   activeCalls: () => get('/dashboard/api/calls/active'),
   pools: () => get('/provisioning/pools'),

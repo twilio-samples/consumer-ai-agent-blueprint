@@ -99,6 +99,7 @@ The leased pool and the one-way pool, side by side.
 | Caller-ID selections | `caller_id_selections` | Every decision: granted, denied, error, pending verification, released. Click a row for the authority details. |
 | Outbound attempts | `outbound_call_attempts` | Every place-call: placed, rejected or error, and its latest call status |
 | Events | `events` | The lifecycle log. Filter by type, user or conference. Click a call ID to see that call's timeline. |
+| Traceback | all of the above | Find a call by CallSid, or by numbers and a time; shows who it was for, what authorised it, the consent evidence and the timeline ([traceback.md](concepts/traceback.md)) |
 
 ## How it's built
 
@@ -108,16 +109,18 @@ src/custom-routes/dashboard/
   page.ts             GET /dashboard, /dashboard/app/*   (public; allow-listed files only)
   stats.ts            GET /dashboard/api/stats           (tiles)
   users.ts            GET /dashboard/api/users           (management rows)
-  audit.ts            GET /dashboard/api/audit/{selections,calls,leases,events}, /dashboard/api/calls/active
+  audit.ts            GET /dashboard/api/audit/{selections,calls,leases,events}, /dashboard/api/calls/active,
+                      /dashboard/api/traceback
   .utils/
     paths.ts          route paths
     queries.ts        read-only reporting SQL
     peak-leases.ts    peak-concurrent-leases calculation
+    traceback.ts      traceback search and join (also used by npm run traceback)
   app/                the React app: plain ES modules, no build
     index.html, main.js, styles.css
     lib/              api.js (client), hooks.js (polling, actions), ui.js (htm + primitives), format.js
     components/       AuthGate, Tiles, Modal
-    tabs/             GuideTab, ManagementTab, AuditTab
+    tabs/             GuideTab, ManagementTab, AuditTab, TracebackView
     management/       UsersView (Users sub-tab), UserRow, AddUserModal, VerifyOtpModal, MakeCallModal,
                       CallAgainModal, CallParamsFields, DestinationWarning; PoolsView (Pools sub-tab), PoolList,
                       AddPoolNumbersModal

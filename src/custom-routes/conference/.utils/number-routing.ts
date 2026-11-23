@@ -43,6 +43,12 @@ export type RouteDecision =
        * (TAC default); '' = deliberately silent. A `welcomeGreeting` param wins.
        */
       storedGreeting?: string;
+      /**
+       * Outbound: the destination check recorded on the selection (line type,
+       * and flags such as destination_is_mobile), copied onto the call's
+       * events so a traceback starting from the CallSid sees it.
+       */
+      destinationCheck?: { lineType: string | null; flags: string[] };
     }
   | { kind: 'static-message'; reason: 'lease_not_found' | 'one_way_number'; message: string };
 
@@ -105,6 +111,16 @@ export function resolveInboundRoute(to: string | undefined, from: string | undef
   return { kind: 'agent' };
 }
 
+const DESTINATION_FLAGS = new Set(['destination_is_mobile', 'destination_line_type_unavailable']);
+
+/** The selection's destination line-type result and flags (absent if never checked). */
+function destinationCheckOf(authority: Record<string, unknown>): { lineType: string | null; flags: string[] } | undefined {
+  const destination = (authority.signals as { destination?: { source?: string; lineType?: string | null } } | undefined)?.destination;
+  if (!destination || destination.source === 'skipped') return undefined;
+  const flags = ((authority.reasons as string[] | undefined) ?? []).filter((r) => DESTINATION_FLAGS.has(r));
+  return { lineType: destination.lineType ?? null, flags };
+}
+
 export function resolveOutboundRoute(selectionId: string | undefined, from: string | undefined): RouteDecision {
   if (!selectionId) return { kind: 'agent' };
 
@@ -133,5 +149,6 @@ export function resolveOutboundRoute(selectionId: string | undefined, from: stri
     selectionId,
     leasePurpose: lease?.purpose ?? null,
     storedGreeting: selection.outboundGreeting ?? undefined,
+    destinationCheck: destinationCheckOf(selection.authority),
   };
 }

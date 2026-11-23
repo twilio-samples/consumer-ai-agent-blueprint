@@ -55,5 +55,6 @@
 
 - Replace SQLite with shared storage for multi-node deployments.
 - Encrypt the database at rest.
+- A retention job: purge audit rows (selections, call attempts, events) older than your traceback and privacy retention period ([traceback.md](concepts/traceback.md#retention)).
 - Replace the in-memory call-context cache with a shared store (e.g. Redis).
 - The lease expiry sweeper runs in-process; move it to a single scheduled job for multi-node deployments.

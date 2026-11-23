@@ -97,7 +97,7 @@ With the SIM swap tier and the optional identity match:
 
 - **Releases every number the user holds first** (leases, dedicated number, verified caller ID), using the same logic as `/caller-id/release`. Each release is audited with reason `user_deleted`.
 - **Revokes all their usable selections**, including one-way ones, so no call can be placed for them afterwards. The response lists them in `revokedSelections`.
-- **Then deletes the onboarding record.** Past selections, call attempts and events stay in the audit trail.
+- **Then deletes the onboarding record.** Past selections, call attempts and events stay in the audit trail, and each selection keeps a snapshot of the user's consent evidence for [tracebacks](../concepts/traceback.md).
 - `200 { "status": "deleted", "released": [...] }`.
 - `404` unknown user.
 - `500 release_failed`: the user is **kept**, so you can retry.

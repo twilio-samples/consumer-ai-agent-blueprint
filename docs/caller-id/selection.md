@@ -76,7 +76,7 @@ Gives the AI a caller ID for a call it's about to place for a user.
   - **Deny** `on-behalf-of` unless possession is approved (`possession_not_approved`), because the AI will present the user's own number.
   - **Mobile destination:** `destination_is_mobile`, or `destination_line_type_unavailable` if Lookup failed. **Deny** in `deny` mode; a note in `warn` mode. See below.
   - Otherwise **allow**, with a note: `possession_not_approved`.
-- **Signals snapshot** stored on the audit record: tier, expired, possession, ownership and score, SIM swap, device intel, the user's line type, and `destination` (the destination check).
+- **Signals snapshot** stored on the audit record: tier, expired, possession, ownership and score, SIM swap, device intel, the user's line type, `destination` (the destination check), and `consent` (the user's consent evidence, kept for [tracebacks](../concepts/traceback.md#consent-evidence-survives-user-deletion)).
 - **Replace it** with `setAuthorityPolicy(fn)` before `server.start()`:
 
 ```ts

@@ -10,12 +10,13 @@ A Twilio Agent Connect (TAC, ConversationRelay) app for consumer AI agents that 
 | `npm run doctor` | Read-only health check of `.env`, Twilio resources and the tunnel |
 | `npm run update-domain` | Re-point every webhook after the tunnel's host changes |
 | `npm run diagnose [-- CA...]` | Explain a call: app events + Twilio legs, webhooks, alerts |
+| `npm run traceback -- --from … --to … --at …` (or `-- CA...`) | Answer a traceback request: who the call was for, what authorised it, consent evidence, timeline. Local database only |
 | `npm run reconcile [-- --dry-run]` | Close calls still shown as active that Twilio says are over (also runs at server startup) |
 | `npm run dev` | Run with tsx watch (restart after `.env` changes: it's read at startup) |
 | `npm run build` / `npm start` | Compile to `dist/` (copies the dashboard app) and run it |
 | `npx tsc --noEmit -p tsconfig.json` | Typecheck. There's no unit-test suite |
 
-Skills in `.claude/skills/`: `setup`, `update-domain`, `diagnose-call`, `reconcile-calls`, `smoke-test`.
+Skills in `.claude/skills/`: `setup`, `update-domain`, `diagnose-call`, `reconcile-calls`, `smoke-test`, `traceback`.
 
 ## Layout and conventions
 

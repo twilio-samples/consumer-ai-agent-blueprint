@@ -15,4 +15,5 @@ export const DASHBOARD_PATHS = {
   auditLeases: '/dashboard/api/audit/leases',
   auditEvents: '/dashboard/api/audit/events',
   activeCalls: '/dashboard/api/calls/active',
+  traceback: '/dashboard/api/traceback',
 } as const;

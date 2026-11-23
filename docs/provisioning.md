@@ -30,6 +30,7 @@ Interactive, one command, needs only the Account SID and Auth Token. Every step 
 | `npm run update-domain` | After the tunnel's host changes: TwiML App, main number and every active pool / dedicated number → the new domain; saves it to `.env`. Restart the server afterwards |
 | `npm run reconcile [-- --dry-run]` | Calls still shown as active are checked against Twilio; finished ones get a closing `conference.ended` event (`source: reconcile`). Live calls are left alone. Also runs automatically at server startup |
 | `npm run diagnose [-- CA…]` | Read-only: one call's app events, its legs, the webhooks Twilio called and what we answered, and alerts |
+| `npm run traceback -- --from … --to … --at …` (or `-- CA…`) | Read-only, local database: answer a traceback request ([traceback.md](concepts/traceback.md)) |
 | `npm run provision -- --verify-brand "<brand>" [--configure-number]` | Just the TwiML App, Verify Service and (optionally) main number; writes the SIDs to `.env` |
 
 ## Number pools
