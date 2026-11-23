@@ -63,6 +63,12 @@ npm run dev        # then open the dashboard URL setup printed
 
 Using Claude Code? The repo ships skills for setup, domain updates, call diagnosis, tracebacks and a smoke test (`.claude/skills/`), plus a `CLAUDE.md`.
 
+**Building this into your own product with a coding agent?** The repo also ships a Claude Code plugin of *build* skills ([plugin/](plugin/README.md)): onboarding, caller ID, conference calls, bridging, guard rails and traceback:
+
+```
+/plugin install consumer-ai-agent --marketplace twilio-demos/consumer-ai-agent-blueprint
+```
+
 **[docs/quickstart.md](docs/quickstart.md)** has the full walkthrough, including the curl steps an AI platform would use.
 
 ## Documentation

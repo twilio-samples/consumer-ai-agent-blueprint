@@ -1,0 +1,10 @@
+{
+  "name": "consumer-ai-agent",
+  "description": "Skills for building a consumer AI agent that calls businesses on a person's behalf with Twilio: onboarding, caller-ID selection, conference-based AI calls, bridging the user in, calling guard rails and traceback readiness. Drawn from the consumer-ai-agent-blueprint reference implementation.",
+  "version": "0.1.0",
+  "author": {
+    "name": "Twilio"
+  },
+  "homepage": "https://github.com/twilio-demos/consumer-ai-agent-blueprint",
+  "repository": "https://github.com/twilio-demos/consumer-ai-agent-blueprint"
+}

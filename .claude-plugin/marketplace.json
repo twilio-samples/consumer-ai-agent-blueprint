@@ -1,0 +1,14 @@
+{
+  "name": "consumer-ai-agent-blueprint",
+  "owner": {
+    "name": "Twilio"
+  },
+  "description": "Build skills for a consumer AI agent on Twilio, drawn from the consumer-ai-agent-blueprint reference implementation.",
+  "plugins": [
+    {
+      "name": "consumer-ai-agent",
+      "source": "./plugin",
+      "description": "Build skills for a consumer AI agent on Twilio: onboarding, caller ID, conference calls, bridging, guard rails, traceback."
+    }
+  ]
+}

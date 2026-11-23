@@ -16,7 +16,9 @@ A Twilio Agent Connect (TAC, ConversationRelay) app for consumer AI agents that 
 | `npm run build` / `npm start` | Compile to `dist/` (copies the dashboard app) and run it |
 | `npx tsc --noEmit -p tsconfig.json` | Typecheck. There's no unit-test suite |
 
-Skills in `.claude/skills/`: `setup`, `update-domain`, `diagnose-call`, `reconcile-calls`, `smoke-test`, `traceback`.
+Skills in `.claude/skills/`: `setup`, `update-domain`, `diagnose-call`, `reconcile-calls`, `smoke-test`, `traceback`. These *operate* this repo.
+
+`plugin/` is a Claude Code plugin (`consumer-ai-agent`, marketplace in `.claude-plugin/marketplace.json`) of *build* skills that teach a coding agent to rebuild these pieces in another codebase. They must stand alone (no repo-relative paths as if present). When a change alters a rule or gotcha a skill teaches, update the skill in the same commit. Check with `claude plugin validate ./plugin`.
 
 ## Layout and conventions
 
