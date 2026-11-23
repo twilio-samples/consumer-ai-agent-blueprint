@@ -47,6 +47,13 @@ Two kinds of caller, two kinds of auth, both **declared per route** and attached
 - **OTP codes** are never logged.
 - **Logs** mask phone numbers and redact credentials and identity fields; see [logging.md](logging.md#personal-data-protection).
 
+## Call recording and transcription
+
+- **The app doesn't record calls or keep transcripts.** ConversationRelay turns speech into text in real time to drive the AI; the text is handed to `onMessageReady` and isn't logged or stored. The event log holds call events only (no audio, no words spoken). Your LLM integration may keep the conversation: that counts as a transcript.
+- **If you add recording or transcripts** (e.g. recording the conference, Conversation Intelligence, or keeping the LLM conversation): tell the other party, and get consent where the law requires it. Some US states require **every party** on a call to consent, so a business, or a bridged user, must agree before you record.
+- **The AI greeting is the natural place** for the disclosure, alongside saying it's an AI: "This call may be recorded…". Set it per call ([greetings](../caller-id/selection.md#welcome-greetings)).
+- This is a pointer, not legal advice: confirm your obligations with counsel.
+
 ## Abuse controls already in place
 
 - **Caller ID:**

@@ -48,4 +48,4 @@ There's no raw personal data: the user's phone number isn't copied. `consentSour
 
 - **Nothing is deleted automatically.** Selections, call attempts and events stay when numbers are released or users are deleted.
 - **Set a retention period** that meets your traceback and privacy obligations, and purge older rows yourself. Production storage should be shared and encrypted at rest ([storage.md](storage.md#going-to-production)).
-- **Not covered here:** call recordings and transcripts. The app doesn't record calls.
+- **Not covered here:** call recordings and transcripts. The app doesn't record calls; if you add recording, see [security.md](security.md#call-recording-and-transcription).
