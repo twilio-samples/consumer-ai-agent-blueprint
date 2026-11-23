@@ -31,6 +31,7 @@ All settings are environment variables, usually in `.env`. Template: [`.env.exam
 | `CALLER_ID_LEASE_SWEEP_INTERVAL_MS` | `60000` | Lease sweeper |
 | `CALLER_ID_SELECTION_MAX_AGE_SECONDS` | `86400` (24h) | How long a **one-way** selection can place calls. Other scenarios last as long as their number ([details](services/outbound-calls.md#selection-checks)) |
 | `VERIFIED_CALLER_ID_TTL_DAYS` | `30` | How long an on-behalf-of caller ID stays verified on the account |
+| `CALLER_ID_DESTINATION_LINE_TYPE_CHECK` | `warn` | `off` \| `warn` \| `deny`: Lookup whether a business destination is a mobile (TCPA) before granting a caller ID. Costs one Lookup per number, reused for 30 days ([details](caller-id/selection.md#destination-line-type-tcpa)) |
 | `CALLER_ID_DEDICATED_AREA_CODE` | any US | Preferred area code for on-demand dedicated numbers |
 | `SAY_VOICE` | `ElevenLabs.UgBBYS2sOqTuMpoF3BR0` | Voice for fixed `<Say>` messages (shared-number message, AI-unavailable apology). The default is ConversationRelay's default en-US ElevenLabs voice, so they sound like the agent. ElevenLabs voices for `<Say>` are in public beta; Polly or Google voice names also work |
 | `SAY_LANGUAGE` | `en-US` | Language for those messages. For ElevenLabs, Twilio picks the model from it (Flash 2.0 for English, 2.5 otherwise) |

@@ -10,6 +10,10 @@
  *   - DENY if the onboarding record has expired (`onboarding_expired`)
  *   - DENY on-behalf-of unless possession (OTP) is approved - the agent will
  *     present the customer's own number (`possession_not_approved`)
+ *   - destination line type (CALLER_ID_DESTINATION_LINE_TYPE_CHECK):
+ *       deny - DENY a mobile destination (`destination_is_mobile`), and DENY if
+ *              the Lookup failed (`destination_line_type_unavailable`)
+ *       warn - note the same reasons but allow
  *   - otherwise ALLOW, noting gaps (`possession_not_approved`)
  *     so the audit trail shows what a stricter policy would have seen.
  * Replace it with `setAuthorityPolicy()`:
@@ -27,6 +31,7 @@ import { onboardingUsers } from '../../../../db/onboarding-users.js';
 import { createChildLogger } from '../../../../logger/index.js';
 import type { OnboardingUser } from '../../../onboarding/.utils/types.js';
 import type { CallerIdTarget, CallerIdType } from '../../.utils/types.js';
+import type { DestinationLineType } from './destination-line-type.js';
 
 const log = createChildLogger('validate-authority');
 
@@ -38,6 +43,8 @@ export interface AuthorityRequest {
   destination: string;
   /** The stored onboarding record, if the customer was onboarded. */
   onboarding: OnboardingUser | undefined;
+  /** Line type of `destination`, and the configured check mode. */
+  destinationLineType: DestinationLineType;
 }
 
 export interface AuthorityResult {
@@ -53,9 +60,10 @@ export type AuthorityPolicy = (request: AuthorityRequest) => Omit<AuthorityResul
 export const allow = (...reasons: string[]) => ({ allowed: true, reasons });
 export const deny = (...reasons: string[]) => ({ allowed: false, reasons });
 
-function signalsFor(onboarding: OnboardingUser | undefined): Record<string, unknown> {
-  if (!onboarding) return { onboarded: false };
+function signalsFor(onboarding: OnboardingUser | undefined, destination: DestinationLineType): Record<string, unknown> {
+  if (!onboarding) return { onboarded: false, destination };
   return {
+    destination,
     onboarded: true,
     tier: onboarding.tier,
     expired: new Date(onboarding.expiresAt) <= new Date(),
@@ -73,11 +81,20 @@ function signalsFor(onboarding: OnboardingUser | undefined): Record<string, unkn
  * Default: deny customers who were never onboarded or whose onboarding has
  * expired; otherwise allow, but flag what a stricter policy would care about.
  */
-const defaultPolicy: AuthorityPolicy = ({ type, onboarding }) => {
+const defaultPolicy: AuthorityPolicy = ({ type, onboarding, destinationLineType }) => {
   if (!onboarding) return deny('no_onboarding_record');
   if (new Date(onboarding.expiresAt) <= new Date()) return deny('onboarding_expired');
   if (type === 'on-behalf-of' && onboarding.possessionStatus !== 'approved') return deny('possession_not_approved');
   const notes: string[] = [];
+  const destinationIssue = destinationLineType.restricted
+    ? 'destination_is_mobile'
+    : destinationLineType.error
+      ? 'destination_line_type_unavailable'
+      : undefined;
+  if (destinationIssue) {
+    if (destinationLineType.mode === 'deny') return deny(destinationIssue);
+    notes.push(destinationIssue);
+  }
   if (onboarding.possessionStatus !== 'approved') notes.push('possession_not_approved');
   return allow(...notes);
 };
@@ -93,7 +110,7 @@ export async function validateAuthority(
   request: Omit<AuthorityRequest, 'onboarding'>,
 ): Promise<AuthorityResult> {
   const onboarding = onboardingUsers.get(request.externalCustomerId);
-  const signals = signalsFor(onboarding);
+  const signals = signalsFor(onboarding, request.destinationLineType);
   try {
     const decision = await policy({ ...request, onboarding });
     log.info(

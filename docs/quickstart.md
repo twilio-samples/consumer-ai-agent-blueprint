@@ -184,6 +184,7 @@ place_call() {
 - **Expect** from `place_call`: `201 { "status": "placed", "attemptId": "OC…", "callSid": "CA…", "from": "+1…" }`.
 - **When `$BUSINESS` answers,** the AI joins the call.
 - **The caller ID always comes from the selection.** `from` isn't accepted.
+- **Testing with a mobile as `$BUSINESS`?** The selection's `authority.reasons` will include `destination_is_mobile`. That's expected: real business numbers are checked for TCPA reasons, and the default mode only warns ([why](caller-id/selection.md#destination-line-type-tcpa)).
 - **AI disclosure:** the greeting above says who the AI is calling for. Disclosing that the caller is an AI, in the greeting or straight after it, is good practice and required in some places.
 
 ### Scenario 1: `on-behalf-of` (the user's own number)
@@ -274,7 +275,7 @@ To narrow it, add `"type": "business-with-proxy" | "unique" | "on-behalf-of"`, o
 | `403 Invalid webhook signature` in the logs | `TWILIO_VOICE_PUBLIC_DOMAIN` doesn't match the host Twilio called (usually: the tunnel restarted). Run `npm run update-domain`, then restart the server. |
 | Call connects but the AI never speaks | The TwiML App's Voice URL is wrong or on an old domain. `npm run doctor` shows it; `npm run update-domain` fixes it. |
 | `401 Unauthorized` | `Authorization: Bearer` doesn't match `DASHBOARD_API_KEY` |
-| `403 denied` from selection | Not onboarded, onboarding expired, or (scenario 1) OTP not approved. Check `reasons`. |
+| `403 denied` from selection | Not onboarded, onboarding expired, (scenario 1) OTP not approved, or (`deny` mode) a mobile destination. Check `reasons`. |
 | `409 destination_mismatch` | `to` in place-outbound-call must equal the selection's `destination` |
 | `503 leased_pool_exhausted` | Every leased number already has a lease to that business. Add more on the dashboard (**Management → Pools**). |
 | Server won't start: `Missing required environment variable` | Run `npm run setup` (step 3) |

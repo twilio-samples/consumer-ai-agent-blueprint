@@ -59,6 +59,15 @@ export interface CallerIdConfig {
   onBehalfOfVerification: 'required' | 'skip';
   /** How long a verified caller ID stays on the account before removal (default 30 days). */
   verifiedCallerIdTtlDays: number;
+  /**
+   * Lookup the destination's line type before handing out a caller ID for a
+   * call to a business (TCPA: AI voices are "artificial voice"; mobile numbers
+   * need prior consent):
+   *   off  - don't look it up
+   *   warn - look it up; a mobile destination is allowed but flagged (default)
+   *   deny - refuse a mobile destination (and fail closed if Lookup errors)
+   */
+  destinationLineTypeCheck: DestinationLineTypeCheck;
   /** Preferred area code for on-demand dedicated numbers (scenario 4). Any US number if unset. */
   dedicatedAreaCode?: string;
 }
@@ -118,6 +127,7 @@ export function loadAppConfig(): AppConfig {
       leaseSweepIntervalMs: Number(process.env.CALLER_ID_LEASE_SWEEP_INTERVAL_MS ?? 60_000),
       selectionMaxAgeSeconds: Number(process.env.CALLER_ID_SELECTION_MAX_AGE_SECONDS ?? 24 * 60 * 60),
       onBehalfOfVerification: loadOnBehalfOfVerification(),
+      destinationLineTypeCheck: loadDestinationLineTypeCheck(),
       verifiedCallerIdTtlDays: Number(process.env.VERIFIED_CALLER_ID_TTL_DAYS ?? 30),
       dedicatedAreaCode: process.env.CALLER_ID_DEDICATED_AREA_CODE?.trim() || undefined,
     },
@@ -142,6 +152,17 @@ function loadDashboardApiKey(): string | undefined {
     return legacy;
   }
   return undefined;
+}
+
+export const DESTINATION_LINE_TYPE_CHECKS = ['off', 'warn', 'deny'] as const;
+export type DestinationLineTypeCheck = (typeof DESTINATION_LINE_TYPE_CHECKS)[number];
+
+function loadDestinationLineTypeCheck(): DestinationLineTypeCheck {
+  const value = process.env.CALLER_ID_DESTINATION_LINE_TYPE_CHECK?.trim() || 'warn';
+  if (!(DESTINATION_LINE_TYPE_CHECKS as readonly string[]).includes(value)) {
+    throw new Error(`Invalid CALLER_ID_DESTINATION_LINE_TYPE_CHECK: expected off, warn or deny, got "${value}"`);
+  }
+  return value as DestinationLineTypeCheck;
 }
 
 function loadOnBehalfOfVerification(): 'required' | 'skip' {

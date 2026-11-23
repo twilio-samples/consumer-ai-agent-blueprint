@@ -20,7 +20,7 @@
  *
  * Every request (granted or denied) is written to `caller_id_selections` and
  * gets a `selectionId` for the audit trail. Flow:
- *   validate-authority -> scenario selector -> audit record -> response
+ *   destination line type -> validate-authority -> scenario selector -> audit record -> response
  *
  * The caller then places the call with /functions/place-outbound-call using
  * `from: callerId` (unchanged for now - see docs/todo.md).
@@ -35,6 +35,7 @@ import { CONFERENCE_PATHS } from '../../conference/.utils/paths.js';
 import { CALLER_ID_PATHS } from '../.utils/paths.js';
 import { selectDedicated, selectLeased, selectOnBehalfOf, selectOneWay, type SelectorResult } from './.utils/selectors.js';
 import { CALLER_ID_TARGETS, CALLER_ID_TYPES } from '../.utils/types.js';
+import { checkDestinationLineType } from './.utils/destination-line-type.js';
 import { validateAuthority } from './.utils/validate-authority.js';
 
 const log = createChildLogger('caller-id-selection');
@@ -109,8 +110,14 @@ function registerRoute(app: FastifyInstance, { config, twilioClient }: RouteCont
       log.info({ type, externalCustomerId, destination, target }, 'Caller ID selection requested');
       const audit = { externalCustomerId, type, target, destination };
 
-      // 1. Authority - runs for every scenario.
-      const authority = await validateAuthority({ type, target, externalCustomerId, destination });
+      // 1. Authority - runs for every scenario. Is the destination a mobile (TCPA)?
+      const destinationLineType = await checkDestinationLineType(
+        twilioClient,
+        destination,
+        target,
+        config.callerId.destinationLineTypeCheck,
+      );
+      const authority = await validateAuthority({ type, target, externalCustomerId, destination, destinationLineType });
       if (!authority.allowed) {
         const record = selections.record({
           ...audit,

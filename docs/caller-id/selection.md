@@ -4,6 +4,7 @@ Gives the AI a caller ID for a call it's about to place for a user.
 
 - Code: `src/custom-routes/caller-id/selection/`
   - `index.ts`: the route
+  - `.utils/destination-line-type.ts`: is the business on a mobile?
   - `.utils/validate-authority.ts`: may this user have a number?
   - `.utils/selectors.ts`: one selector per scenario
 - Shared types: `src/custom-routes/caller-id/.utils/types.ts`
@@ -60,20 +61,22 @@ Gives the AI a caller ID for a call it's about to place for a user.
 ## Order of operations
 
 1. Validate the input, plus the scenario rules (TTL required for leases).
-2. **validate-authority**.
-3. Run the scenario's selector.
-4. Write the audit record and respond.
+2. Look up the [destination line type](#destination-line-type-tcpa).
+3. **validate-authority**.
+4. Run the scenario's selector.
+5. Write the audit record and respond.
 
 ## validate-authority
 
 - Runs for **every** scenario, before any number is touched.
-- **Input:** `type`, `target`, `externalCustomerId`, `destination`, and the stored onboarding record.
+- **Input:** `type`, `target`, `externalCustomerId`, `destination`, the stored onboarding record, and `destinationLineType`.
 - **Default policy:**
   - **Deny** if there's no onboarding record (`no_onboarding_record`).
   - **Deny** if the onboarding record has expired (`onboarding_expired`). The user must onboard again (`POST /onboarding/new-user`), which resets the expiry.
   - **Deny** `on-behalf-of` unless possession is approved (`possession_not_approved`), because the AI will present the user's own number.
+  - **Mobile destination:** `destination_is_mobile`, or `destination_line_type_unavailable` if Lookup failed. **Deny** in `deny` mode; a note in `warn` mode. See below.
   - Otherwise **allow**, with a note: `possession_not_approved`.
-- **Signals snapshot** stored on the audit record: tier, expired, possession, ownership and score, SIM swap, device intel, line type.
+- **Signals snapshot** stored on the audit record: tier, expired, possession, ownership and score, SIM swap, device intel, the user's line type, and `destination` (the destination check).
 - **Replace it** with `setAuthorityPolicy(fn)` before `server.start()`:
 
 ```ts
@@ -88,6 +91,23 @@ setAuthorityPolicy(({ type, onboarding }) => {
 ```
 
 - **Fails closed:** if the policy throws, the request is denied (`policy_error`).
+
+### Destination line type (TCPA)
+
+Is the business the AI is about to call on a mobile number? Public business numbers are usually landline or VoIP, but a sole trader's "business line" may be their mobile. The TCPA treats AI-generated voices as an "artificial voice", and calls with one to a wireless number need the called party's prior consent. This is a guard rail, not legal advice: confirm your obligations with counsel.
+
+| `CALLER_ID_DESTINATION_LINE_TYPE_CHECK` | Behaviour |
+|---|---|
+| `off` | No Lookup |
+| `warn` (default) | Lookup; a mobile is allowed, with `destination_is_mobile` in `authority.reasons` |
+| `deny` | Lookup; a mobile is refused (`403 denied`, `destination_is_mobile`). Fails closed: a failed Lookup is refused too (`destination_line_type_unavailable`) |
+
+- **Acting on a warning (AI platform):** check `authority.reasons` **before** calling `place-outbound-call`. On `destination_is_mobile`, don't call unless you have the business's prior consent (or ask the user to confirm). The dashboard shows the pattern: it stops between the selection and the call and asks.
+- **Where else it shows:** a `WARN` log line (`[destination-line-type]`), the reasons column in **Audit → Caller-ID selections**, and the warning on **Call again**.
+- **Only for `target: business`.** Calling the onboarded user (`primary-user`) is skipped.
+- **Cost:** one Lookup Line Type Intelligence request per destination. The result is reused for 30 days from the last successful Lookup of that number, read back from earlier selections' signals. Failed Lookups aren't reused.
+- **Stored** on the selection as `authority.signals.destination`: `mode`, `source` (`lookup`, `reused`, `skipped`), `lineType`, `carrier`, `checkedAt`, `restricted`, `error`.
+- **Which line types count:** `RESTRICTED_DESTINATION_LINE_TYPES` in `destination-line-type.ts` (`mobile`). A custom policy can use `destinationLineType` however it likes.
 
 ## Selectors
 

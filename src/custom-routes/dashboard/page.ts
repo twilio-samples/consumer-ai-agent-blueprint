@@ -49,6 +49,7 @@ const ALLOWED = new Set([
   'management/AddUserModal.js',
   'management/CallAgainModal.js',
   'management/CallParamsFields.js',
+  'management/DestinationWarning.js',
   'management/VerifyOtpModal.js',
   'management/MakeCallModal.js',
   'management/UsersView.js',

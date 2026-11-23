@@ -5,6 +5,7 @@
 import { Fragment } from 'react';
 import { formatTime, relative, scenarioLabel, tierLabel } from '../lib/format.js';
 import { Badge, Button, ErrorBadge, JsonBlock, html } from '../lib/ui.js';
+import { MobileBadge } from './DestinationWarning.js';
 
 const COLUMNS = 9;
 
@@ -53,7 +54,12 @@ function Holdings({ user, onRelease, onCallAgain }) {
             <td>${scenarioLabel(s.type)} → <code>${s.destination}</code> · ${s.calls_placed} call(s)</td>
             <td>${formatTime(s.created_at)}</td>
             <td class="muted" title="Can place calls until then: its number's expiry (one-way: a fixed max age after selection), capped at the user's onboarding expiry">${relative(s.expires_at)}</td>
-            <td><${Button} small onClick=${() => onCallAgain(s)} title="Place another call on this selection (same caller ID, same business)">Call again<//></td>
+            <td>
+              <span class="cell-inline">
+                <${Button} small onClick=${() => onCallAgain(s)} title="Place another call on this selection (same caller ID, same business)">Call again<//>
+                <${MobileBadge} reasons=${s.reasons} />
+              </span>
+            </td>
           </tr>`,
         )}
       </tbody>

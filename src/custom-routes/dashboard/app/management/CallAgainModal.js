@@ -6,6 +6,9 @@
  *
  * The server still checks the selection (not expired, lease still active,
  * on-behalf-of still verified), so a stale one returns a clear error here.
+ *
+ * A selection flagged by validate-authority (e.g. the business is on a mobile)
+ * shows the warning, and the button asks for a deliberate "Call anyway".
  */
 import { useState } from 'react';
 import { Modal } from '../components/Modal.js';
@@ -13,6 +16,7 @@ import { api } from '../lib/api.js';
 import { errorText, relative, scenarioLabel } from '../lib/format.js';
 import { Badge, Button, Notice, html } from '../lib/ui.js';
 import { CallParamsFields, useCallParams } from './CallParamsFields.js';
+import { DestinationWarning, destinationFlagged } from './DestinationWarning.js';
 
 export function CallAgainModal({ user, selection, onClose, onDone }) {
   const callParams = useCallParams({
@@ -22,6 +26,7 @@ export function CallAgainModal({ user, selection, onClose, onDone }) {
   const [busy, setBusy] = useState(false);
   const [call, setCall] = useState(null);
   const [error, setError] = useState(null);
+  const flagged = destinationFlagged(selection.reasons);
 
   async function placeCall() {
     setError(null);
@@ -44,7 +49,9 @@ export function CallAgainModal({ user, selection, onClose, onDone }) {
   const footer = call
     ? html`<${Button} kind="primary" onClick=${onClose}>Close<//>`
     : html`<${Button} onClick=${onClose}>Cancel<//>
-        <${Button} kind="primary" disabled=${busy} onClick=${placeCall}>${busy ? 'Calling…' : 'Call again'}<//>`;
+        <${Button} kind=${flagged ? 'danger' : 'primary'} disabled=${busy} onClick=${placeCall}>
+          ${busy ? 'Calling…' : flagged ? 'Call anyway' : 'Call again'}
+        <//>`;
 
   return html`
     <${Modal} title=${`Call again for ${user.externalCustomerId}`} onClose=${onClose} footer=${footer} wide>
@@ -59,7 +66,8 @@ export function CallAgainModal({ user, selection, onClose, onDone }) {
             Call placed from <strong>${call.from}</strong> to <strong>${selection.destination}</strong>.
             <code>${call.callSid}</code> <${Badge} value=${call.callStatus} />
           <//>`
-        : html`<${CallParamsFields} state=${callParams} type=${selection.type} />`}
+        : html`<${DestinationWarning} reasons=${selection.reasons} />
+            <${CallParamsFields} state=${callParams} type=${selection.type} />`}
       ${error && html`<${Notice} tone="bad">${errorText(error)}<//>`}
     <//>
   `;

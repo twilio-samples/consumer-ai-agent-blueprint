@@ -138,6 +138,8 @@ details summary { cursor: pointer; color: var(--link); font-size: 0.86rem; }
 .badge-good { background: var(--good-bg); color: var(--good); }
 .badge-warn { background: var(--warn-bg); color: var(--warn); }
 .badge-bad { background: var(--bad-bg); color: var(--bad); }
+.badge-icon { display: inline-flex; align-items: center; gap: 0.3rem; }
+.cell-inline { display: inline-flex; align-items: center; gap: 0.5rem; white-space: nowrap; }
 .badge-muted { background: transparent; border: 1px solid var(--line); color: var(--muted); }
 .notice { padding: 0.7rem 0.95rem; border-radius: 6px; margin: 0.7rem 0; font-size: 0.88rem; border-left: 2px solid currentColor; }
 .notice-info { background: var(--info-bg); color: var(--info); }

@@ -496,6 +496,28 @@ export const selections = {
     }
   },
 
+  /**
+   * The most recent successful destination line-type Lookup (run at or after
+   * `sinceIso`) stored on a selection's authority signals, so repeat calls to
+   * the same business don't pay for a new Lookup each time.
+   */
+  recentDestinationLineType(destination: string, sinceIso: string): { lineType: string | null; carrier: string | null; checkedAt: string } | undefined {
+    const row = getDb()
+      .prepare(
+        `SELECT json_extract(authority, '$.signals.destination.lineType') AS line_type,
+                json_extract(authority, '$.signals.destination.carrier') AS carrier,
+                json_extract(authority, '$.signals.destination.checkedAt') AS checked_at
+         FROM caller_id_selections
+         WHERE destination = ?
+           AND json_extract(authority, '$.signals.destination.source') IN ('lookup', 'reused')
+           AND json_extract(authority, '$.signals.destination.error') IS NULL
+           AND json_extract(authority, '$.signals.destination.checkedAt') >= ?
+         ORDER BY created_at DESC LIMIT 1`,
+      )
+      .get(destination, sinceIso) as { line_type: string | null; carrier: string | null; checked_at: string } | undefined;
+    return row ? { lineType: row.line_type, carrier: row.carrier, checkedAt: row.checked_at } : undefined;
+  },
+
   get(selectionId: string): SelectionRecord | undefined {
     const row = getDb().prepare('SELECT * FROM caller_id_selections WHERE selection_id = ?').get(selectionId) as
       | Record<string, string | null>

@@ -21,12 +21,11 @@
 - **Callback continuity**: use Conversation Memory directly (profile keyed by lease or user and business) instead of `leases.purpose` and `context`.
 - **Agent tools**: register `createAgentTools()` with an LLM once one is wired in, then delete the DEMO stand-ins: the bridge phrase match in `src/index.ts` (and `src/agent/bridge-intent.ts`), and the `leave_call` trigger in `conference/status.ts`.
 - **Destination vetting** (from the PDF):
-  - confirm the number belongs to a business, using line type
+  - line type is done (mobile destinations are flagged or refused; see `caller-id/selection.md`). Still to do: confirm the number belongs to a business (e.g. business identity data), not just that it isn't a mobile
   - block N11, emergency, premium-rate and international numbers
   - cap calls per destination
   - business-hours scheduling
   - human approval before each call
-  - store the vetting result on the selection
 - **Number trust**: SHAKEN/STIR registration, Voice Integrity, CNAM branding of leased numbers, Voice Reputation monitoring.
 - **Scale**: size calls per second (default 1 per account; calls queue for up to 24 hours) and watch `queue_time`.
 

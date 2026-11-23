@@ -53,6 +53,7 @@ Two kinds of caller, two kinds of auth, both **declared per route** and attached
   - the default `validate-authority` policy denies users who were never onboarded, or whose onboarding has expired
   - on-behalf-of needs possession approved **and** the number verified on the account; it's time-limited and re-checked at call time
   - dedicated numbers cost money per user, and the same authority policy gates who can trigger a purchase
+  - business destinations on a mobile are flagged, or refused in `deny` mode ([destination line type](../caller-id/selection.md#destination-line-type-tcpa))
   - every grant, denial and release is audited
 - **Bridge:** never dials a number supplied in the request; it's always the onboarded number.
 - **Outbound calls:**
@@ -68,4 +69,4 @@ See [../todo.md](../todo.md).
 
 - Rate limiting
 - Verify Fraud Guard
-- Destination vetting
+- Destination vetting beyond the mobile check

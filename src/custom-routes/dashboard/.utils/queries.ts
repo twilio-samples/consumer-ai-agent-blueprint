@@ -100,16 +100,19 @@ export function activeSelectionsFor(externalCustomerId: string, options: Selecti
     .prepare(
       `SELECT s.selection_id, s.type, s.destination, s.caller_id, s.lease_id, s.created_at,
               s.outbound_greeting, s.inbound_greeting,
+              json_extract(s.authority, '$.reasons') AS authority_reasons,
               (SELECT COUNT(*) FROM outbound_call_attempts a WHERE a.selection_id = s.selection_id AND a.outcome = 'placed') AS calls_placed
        FROM caller_id_selections s
        WHERE s.external_customer_id = ? AND s.outcome = 'granted' AND s.revoked_at IS NULL AND s.caller_id IS NOT NULL
        ORDER BY s.created_at DESC`,
     )
-    .all(externalCustomerId) as { selection_id: string }[];
-  return rows.flatMap((r) => {
+    .all(externalCustomerId) as { selection_id: string; authority_reasons: string | null }[];
+  return rows.flatMap(({ authority_reasons, ...r }) => {
     const selection = selections.get(r.selection_id);
     const usability = selection && selectionUsability(selection, options);
-    return usability?.usable ? [{ ...r, expires_at: usability.expiresAt }] : [];
+    // Notes from validate-authority, e.g. destination_is_mobile (warn mode).
+    const reasons = JSON.parse(authority_reasons ?? '[]') as string[];
+    return usability?.usable ? [{ ...r, reasons, expires_at: usability.expiresAt }] : [];
   });
 }
 

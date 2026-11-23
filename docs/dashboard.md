@@ -72,6 +72,8 @@ Plus, for every scenario:
 - **Other parameters:** `key=value` lines passed to the call context, e.g. `language=es-ES`.
 - How greetings are stored and which one wins: [caller-id/selection.md](caller-id/selection.md#welcome-greetings).
 
+**Mobile destinations:** if the business number is a mobile, the default `warn` mode stops **before dialling**: the modal shows a TCPA warning with **Don't call** or **Call anyway**. Not calling keeps the selection. Flagged selections carry an amber **mobile** pill next to **Call again** on the user's row; **Call again** on one shows the same warning, and its button reads **Call anyway**. In `deny` mode the selection is refused instead. See [destination line type](caller-id/selection.md#destination-line-type-tcpa).
+
 **Scenario 1, first time:** the modal shows the verification code and waits. Answer Twilio's call, enter the code, then press **I've completed the call — continue**.
 
 #### Pools
@@ -117,7 +119,8 @@ src/custom-routes/dashboard/
     components/       AuthGate, Tiles, Modal
     tabs/             GuideTab, ManagementTab, AuditTab
     management/       UsersView (Users sub-tab), UserRow, AddUserModal, VerifyOtpModal, MakeCallModal,
-                      CallAgainModal, CallParamsFields; PoolsView (Pools sub-tab), PoolList, AddPoolNumbersModal
+                      CallAgainModal, CallParamsFields, DestinationWarning; PoolsView (Pools sub-tab), PoolList,
+                      AddPoolNumbersModal
 ```
 
 - **No build step:** React 18 and [htm](https://github.com/developit/htm) (JSX-like tagged templates) load from `esm.sh` through an import map. Editing a file and refreshing the browser is enough.

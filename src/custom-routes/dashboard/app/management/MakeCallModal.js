@@ -6,6 +6,10 @@
  * Scenario 1 (on-behalf-of) may first return 202 pending_verification: we show
  * the code, the user answers Twilio's verification call, then "Continue" asks
  * for the selection again and places the call.
+ *
+ * If validate-authority flags the destination (e.g. a mobile, in warn mode), we
+ * stop after step 1 and ask before dialling. Cancelling keeps the selection;
+ * Call again on the user's row can still use it.
  */
 import { useState } from 'react';
 import { Modal } from '../components/Modal.js';
@@ -13,6 +17,7 @@ import { api } from '../lib/api.js';
 import { SCENARIOS, errorText, phoneHint, scenarioLabel, toE164 } from '../lib/format.js';
 import { Badge, Button, Field, Notice, html } from '../lib/ui.js';
 import { CallParamsFields, useCallParams } from './CallParamsFields.js';
+import { DestinationWarning, destinationFlagged } from './DestinationWarning.js';
 
 /** Which extra fields each scenario needs. */
 const SCENARIO_FIELDS = {
@@ -37,8 +42,9 @@ export function MakeCallModal({ user, onClose, onDone, initialType }) {
   const [purpose, setPurpose] = useState('');
   const callParams = useCallParams();
 
-  const [step, setStep] = useState('form'); // form | verifying | busy | done
+  const [step, setStep] = useState('form'); // form | verifying | confirm | busy | done
   const [pending, setPending] = useState(null);
+  const [flagged, setFlagged] = useState(null); // granted selection awaiting confirmation
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
 
@@ -64,17 +70,30 @@ export function MakeCallModal({ user, onClose, onDone, initialType }) {
         onDone();
         return;
       }
-      const call = await api.placeCall({
-        selectionId: sel.data.selectionId,
-        to: dest,
-        params: callParams.params(),
-      });
-      setResult({ selection: sel.data, call: call.data });
+      if (destinationFlagged(sel.data.authority?.reasons)) {
+        setFlagged(sel.data);
+        setStep('confirm');
+        onDone();
+        return;
+      }
+      await placeCall(sel.data);
+    } catch (err) {
+      setError(err);
+      setStep(pending ? 'verifying' : 'form');
+    }
+  }
+
+  async function placeCall(selection) {
+    setError(null);
+    setStep('busy');
+    try {
+      const call = await api.placeCall({ selectionId: selection.selectionId, to: dest, params: callParams.params() });
+      setResult({ selection, call: call.data });
       setStep('done');
       onDone();
     } catch (err) {
       setError(err);
-      setStep(pending ? 'verifying' : 'form');
+      setStep(flagged ? 'confirm' : pending ? 'verifying' : 'form');
     }
   }
 
@@ -84,6 +103,9 @@ export function MakeCallModal({ user, onClose, onDone, initialType }) {
       : step === 'verifying'
         ? html`<${Button} onClick=${onClose}>Cancel<//>
             <${Button} kind="primary" onClick=${selectAndCall}>I've completed the call — continue<//>`
+        : step === 'confirm'
+          ? html`<${Button} onClick=${onClose}>Don't call<//>
+              <${Button} kind="danger" onClick=${() => placeCall(flagged)}>Call anyway<//>`
         : html`<${Button} onClick=${onClose}>Cancel<//>
             <${Button} kind="primary" disabled=${!validTo || step === 'busy'} onClick=${selectAndCall}>
               ${step === 'busy' ? 'Working…' : 'Select caller ID & call'}
@@ -103,6 +125,14 @@ export function MakeCallModal({ user, onClose, onDone, initialType }) {
               <dt>Attempt</dt><dd><code>${result.call.attemptId}</code></dd>
             </dl>
             <p class="muted small">When the business answers, the AI joins. Watch the Audit tab for the call's events.</p>`
+        : step === 'confirm'
+          ? html`<${DestinationWarning} reasons=${flagged.authority?.reasons} />
+              <dl class="kv">
+                <dt>Business</dt><dd><code>${dest}</code></dd>
+                <dt>Caller ID</dt><dd><code>${flagged.callerId}</code> (${scenarioLabel(type)})</dd>
+                <dt>Selection</dt><dd><code>${flagged.selectionId}</code></dd>
+              </dl>
+              <p class="muted small">Nothing has been dialled yet. If you don't call now, the selection is kept: Call again on the user's row can use it later.</p>`
         : step === 'verifying'
           ? html`<${Notice} tone="warn">
                 <strong>One-time verification.</strong> To show the user's own number as the caller ID, Twilio has to
