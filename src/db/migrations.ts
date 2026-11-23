@@ -295,6 +295,16 @@ const MIGRATIONS: { version: number; name: string; sql: string }[] = [
       CREATE INDEX idx_onboarding_users_phone ON onboarding_users (phone_number);
     `,
   },
+  {
+    version: 10,
+    name: 'selection_purpose',
+    // What the call is for, on every selection (any scenario): context for the
+    // agent and the "why" in a traceback. Scenario 2 still copies it to the
+    // lease, where callbacks (routed by number, not selection) read it.
+    sql: `
+      ALTER TABLE caller_id_selections ADD COLUMN purpose TEXT;
+    `,
+  },
 ];
 
 export function runMigrations(db: DatabaseSync): void {

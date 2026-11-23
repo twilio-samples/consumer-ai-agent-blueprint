@@ -98,7 +98,7 @@ function Selections() {
           <td>${scenarioLabel(s.type)}</td>
           <td><${Badge} value=${s.outcome} />${s.revoked_at && html` <span title=${`Revoked ${formatTime(s.revoked_at)}: ${s.revoked_reason ?? ''}`}><${Badge} value="revoked" /></span>`}</td>
           <td><code>${s.caller_id ?? '—'}</code></td>
-          <td><code>${s.destination}</code></td>
+          <td><code>${s.destination}</code>${s.purpose && html`<div class="muted small">${s.purpose}</div>`}</td>
           <td class="small">${s.reason ?? (s.authority?.reasons?.join(', ') || '')}</td>
         </tr>
         ${open === s.selection_id &&

@@ -107,7 +107,7 @@ export function registerTwimlRoute(app: FastifyInstance, { config }: RouteContex
         externalCustomerId: route.externalCustomerId,
         callerIdScenario: route.scenario,
         leaseId: route.leaseId,
-        leasePurpose: route.leasePurpose,
+        purpose: route.purpose,
         isLeaseCallback: route.isLeaseCallback,
         selectionId: route.selectionId,
       });

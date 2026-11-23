@@ -20,7 +20,7 @@ In the SQLite database (`DB_PATH`); see [../concepts/storage.md](../concepts/sto
 | `external_customer_id` | Who the agent acts for |
 | `business_number` | E.164 called |
 | `status` | `active` \| `expired` \| `released` |
-| `purpose` | Free text from the AI |
+| `purpose` | Copied from the selection, for callbacks (which are routed by number, not selection) |
 | `context` | JSON: `lastOutboundAt`, `lastInboundAt`, `lastBridgeAt` |
 | `leased_at`, `expires_at`, `ended_at`, `last_call_at` | ISO-8601 |
 | `inbound_greeting` | Spoken on callbacks (migration 7). NULL = TAC default, `''` = silent ([greetings](selection.md#welcome-greetings)) |
@@ -58,6 +58,7 @@ In the SQLite database (`DB_PATH`); see [../concepts/storage.md](../concepts/sto
 | `reason` | Why it was denied or errored, or the release reason |
 | `created_at` | |
 | `revoked_at`, `revoked_reason` | Set when a release or user deletion revoked it (migration 8). A revoked selection can't place calls; `outcome` stays `granted` |
+| `purpose` | What the call is for, any scenario (migration 10) |
 | `outbound_greeting`, `inbound_greeting` | Greetings for calls on this selection (migration 7). NULL = TAC default, `''` = silent. See [selection.md](selection.md#welcome-greetings) |
 
 ## `outbound_call_attempts` (migration 4)

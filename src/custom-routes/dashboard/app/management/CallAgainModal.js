@@ -59,6 +59,7 @@ export function CallAgainModal({ user, selection, onClose, onDone }) {
         <dt>Scenario</dt><dd>${scenarioLabel(selection.type)}</dd>
         <dt>From</dt><dd><code>${selection.caller_id}</code></dd>
         <dt>Business</dt><dd><code>${selection.destination}</code></dd>
+        ${selection.purpose && html`<dt>Purpose</dt><dd>${selection.purpose}</dd>`}
         <dt>Selection</dt><dd><code>${selection.selection_id}</code> · ${selection.calls_placed} call(s) so far · expires ${relative(selection.expires_at)}</dd>
       </dl>
       ${call

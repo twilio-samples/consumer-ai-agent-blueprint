@@ -9,7 +9,7 @@ Before a call enters a conference, `/twiml` works out **who the agent is acting 
 
 | `To` | Condition | Result |
 |---|---|---|
-| Leased pool number | Active, unexpired lease for (`To`, `From`) | Agent. Context gets `externalCustomerId`, `leaseId`, `leasePurpose`, `isLeaseCallback: true` |
+| Leased pool number | Active, unexpired lease for (`To`, `From`) | Agent. Context gets `externalCustomerId`, `leaseId`, `purpose` (the lease's), `isLeaseCallback: true` |
 | Leased pool number | No matching lease (expired, released, or **the business calling from a different number**) | Shared-number message, hang up |
 | One-way pool number | always | Shared-number message, hang up |
 | Assigned dedicated number | always | Owner's agent (`externalCustomerId`, scenario `unique`) |
@@ -25,7 +25,7 @@ Before a call enters a conference, `/twiml` works out **who the agent is acting 
   - the selection exists
   - its outcome is `granted`
   - its `caller_id` equals the call's `From`
-- **Valid:** context gets `externalCustomerId`, `callerIdScenario`, `leaseId`, `leasePurpose`, `selectionId`.
+- **Valid:** context gets `externalCustomerId`, `callerIdScenario`, `leaseId`, `purpose` (the selection's), `selectionId`.
 - **Otherwise:** ignored and logged (`selectionId caller ID mismatch` and similar). The call proceeds unbound.
 
 ## The shared-number message
@@ -62,5 +62,5 @@ then the call hangs up.
 
 Read them with `getCallContext(session)`; see [../concepts/call-context.md](../concepts/call-context.md).
 
-- `externalCustomerId`, `callerIdScenario`, `leaseId`, `leasePurpose`, `isLeaseCallback`, `selectionId`
+- `externalCustomerId`, `callerIdScenario`, `leaseId`, `purpose`, `isLeaseCallback`, `selectionId`
 - `externalPhoneNumber` is still the *other party* (the business).

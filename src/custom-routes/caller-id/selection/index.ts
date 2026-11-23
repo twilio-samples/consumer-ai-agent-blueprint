@@ -8,10 +8,13 @@
  *     "destination": "+13125550123",          // number the agent will call
  *     "target": "business",                   // business (default) | primary-user
  *     "leaseTtlSeconds": 7200,                // REQUIRED for business-with-proxy
- *     "purpose": "christmas light quote",     // optional, stored on the lease for callbacks
+ *     "purpose": "christmas light quote",     // optional, any scenario: what the call is for
  *     "outboundGreeting": "Hi, I'm calling…", // optional; "" = silent (AI waits for the business)
  *     "inboundGreeting": "Thanks for calling back…" // optional, scenarios 2 and 4 only
  *   }
+ *
+ * `purpose` is stored on the selection (agent context, and the "why" in a
+ * traceback); scenario 2 also copies it to the lease for callbacks.
  *
  * Greetings are stored on the selection (so a later call can reuse them). The
  * inbound one is also copied to the lease / dedicated number, because a callback
@@ -108,7 +111,8 @@ function registerRoute(app: FastifyInstance, { config, twilioClient }: RouteCont
       }
 
       log.info({ type, externalCustomerId, destination, target }, 'Caller ID selection requested');
-      const audit = { externalCustomerId, type, target, destination };
+      // Every audit row records what the call was for, denials included.
+      const audit = { externalCustomerId, type, target, destination, purpose: input.purpose || null };
 
       // 1. Authority - runs for every scenario. Is the destination a mobile (TCPA)?
       const destinationLineType = await checkDestinationLineType(
@@ -148,7 +152,7 @@ function registerRoute(app: FastifyInstance, { config, twilioClient }: RouteCont
               destination,
               target,
               leaseTtlSeconds: input.leaseTtlSeconds!,
-              purpose: input.purpose,
+              purpose: input.purpose || undefined,
             });
             break;
           case 'business-one-way':

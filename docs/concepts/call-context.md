@@ -41,7 +41,8 @@ tac.onMessageReady(async ({ message, session }) => {
 | `twilioPhoneNumber` | `/twiml` | Our number on the call |
 | `externalCustomerId` | number routing | Who the agent acts **for** (the end user), when known |
 | `callerIdScenario` | number routing | e.g. `business-with-proxy`, `unique` |
-| `leaseId`, `leasePurpose`, `isLeaseCallback` | number routing | Scenario 2 context |
+| `purpose` | number routing | What the call is for: the selection's purpose (outbound, any scenario), or the lease's (scenario 2 callbacks) |
+| `leaseId`, `isLeaseCallback` | number routing | Scenario 2 context |
 | `selectionId` | number routing | Audit link for outbound calls |
 | `conferenceSid` | `conference-start` | CF… |
 | `agentCallSid` | AI participant create | The AI's **conference participant** CallSid. Use for `participants(sid).update(...)` |

@@ -72,8 +72,11 @@ export interface CallContext {
   callerIdScenario?: string;
   /** Lease backing a business-with-proxy call or callback. */
   leaseId?: string;
-  /** What the lease was taken out for (lets the agent greet a callback in context). */
-  leasePurpose?: string | null;
+  /**
+   * What the call is for: the selection's purpose (outbound, any scenario), or
+   * the lease's (scenario 2 callbacks), so the agent has the context.
+   */
+  purpose?: string | null;
   /** True when this inbound call is a business returning a leased-number call. */
   isLeaseCallback?: boolean;
   /** Audit link back to caller_id_selections. */

@@ -51,7 +51,7 @@ function Holdings({ user, onRelease, onCallAgain }) {
           (s) => html`<tr key=${s.selection_id}>
             <td><${Badge} value="selection" /></td>
             <td><code>${s.caller_id}</code></td>
-            <td>${scenarioLabel(s.type)} → <code>${s.destination}</code> · ${s.calls_placed} call(s)</td>
+            <td>${scenarioLabel(s.type)} → <code>${s.destination}</code> · ${s.calls_placed} call(s)${s.purpose ? ` · ${s.purpose}` : ''}</td>
             <td>${formatTime(s.created_at)}</td>
             <td class="muted" title="Can place calls until then: its number's expiry (one-way: a fixed max age after selection), capped at the user's onboarding expiry">${relative(s.expires_at)}</td>
             <td>

@@ -61,10 +61,12 @@ Two sub-tabs: **Users** and **Pools**.
 
 | Scenario | Fields |
 |---|---|
-| 1 · On behalf of | Business phone number |
-| 2 · Business two-way with proxy | Business phone number, lease length, purpose |
-| 3 · Business one-way | Business phone number |
-| 4 · Unique | Business phone number |
+| 1 · On behalf of | Business phone number, purpose |
+| 2 · Business two-way with proxy | Business phone number, purpose, lease length |
+| 3 · Business one-way | Business phone number, purpose |
+| 4 · Unique | Business phone number, purpose |
+
+**Purpose** is optional: what the call is for. It's shown on the selection's row, in Call again, in Audit and in Traceback ([selection.md](caller-id/selection.md#post-caller-idselection)).
 
 Plus, for every scenario:
 - **Outbound welcome greeting:** what the AI says when the call connects. Starts blank, and **blank means silent**: the AI waits for the other side to speak, which suits a queue or IVR that answers first.

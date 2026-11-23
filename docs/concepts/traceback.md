@@ -21,10 +21,10 @@ A traceback request (from a carrier or the industry traceback group) asks you to
 
 | Section | From | Shows |
 |---|---|---|
-| The call | `outbound_call_attempts`, `events` | Direction, from → to, start time, final status, the attempt |
+| The call | `outbound_call_attempts`, `events` | Direction, from → to, start time, final status, the attempt, and its **purpose** (what it was for: the selection's, or the lease's for a callback) |
 | Authorised by | `caller_id_selections` | The selection: scenario, caller ID, the authority decision and its reasons, the [destination line type](../caller-id/selection.md#destination-line-type-tcpa), and any revocation |
 | Acting for | Selection snapshot, else `onboarding_users` | The user (`externalCustomerId`, which maps to your own customer record) and their consent evidence: terms version and acceptance time, when and how OTP possession was approved (with the Verify SID), and when they onboarded |
-| Lease | `leases` | Scenario 2: the lease and its purpose |
+| Lease | `leases` | Scenario 2: the lease |
 | Timeline | `events` | Every event on the call, including the bridge and agent tools. The `call.received` event also carries the destination line type and flags (e.g. `destination_is_mobile`) |
 
 **Inbound calls** (a business calling back) have no selection. The answer shows the route and the user the call reached.

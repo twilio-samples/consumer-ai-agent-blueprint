@@ -38,6 +38,7 @@ function print(call: TracebackCall): void {
   line('From → to', `${call.from ?? '?'} → ${call.to ?? '?'}`);
   line('Started', call.startedAt);
   line('Final status', call.finalStatus);
+  line('Purpose', call.purpose);
 
   console.log('\nAuthorised by');
   if (call.selection) {

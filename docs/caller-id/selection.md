@@ -31,7 +31,7 @@ Gives the AI a caller ID for a call it's about to place for a user.
 | `destination` | ✅ | E.164 number the AI will call |
 | `target` | | `business` (default) \| `primary-user`. `on-behalf-of` requires `business`. |
 | `leaseTtlSeconds` | `business-with-proxy` only | Max `CALLER_ID_MAX_LEASE_TTL_SECONDS` (default 90 days) |
-| `purpose` | | Stored on the lease; given to the agent on callbacks |
+| `purpose` | | Any scenario: what the call is for. Stored on the selection (also on denials), given to the agent in the call context, and shown in [tracebacks](../concepts/traceback.md). Scenario 2 also copies it to the lease, so callbacks get it; a newer selection on the same lease replaces it |
 | `outboundGreeting` | | What the AI says when a call placed on this selection connects. `""` = silent |
 | `inboundGreeting` | `business-with-proxy` and `unique` only | What the AI says when the business calls back. `""` = silent |
 

@@ -61,7 +61,7 @@ export function MakeCallModal({ user, onClose, onDone, initialType }) {
         externalCustomerId: user.externalCustomerId,
         destination: dest,
         ...(fields.lease && { leaseTtlSeconds: Number(leaseTtlSeconds) }),
-        ...(fields.lease && purpose.trim() && { purpose: purpose.trim() }),
+        ...(purpose.trim() && { purpose: purpose.trim() }),
         ...callParams.greetings(type),
       });
       if (sel.status === 202) {
@@ -165,14 +165,17 @@ export function MakeCallModal({ user, onClose, onDone, initialType }) {
                 <${Field} label="Business phone number" hint=${phoneHint(to, 'The number the AI will call (US numbers can skip the +1)')}>
                   <input value=${to} onInput=${(e) => setTo(e.target.value)} placeholder="+1…" autofocus />
                 <//>
+                <${Field}
+                  label="Purpose (optional)"
+                  hint=${fields.lease ? 'What the call is for. Given to the agent, kept for tracebacks, and used again if the business calls back' : 'What the call is for. Given to the agent and kept for tracebacks'}
+                >
+                  <input value=${purpose} onInput=${(e) => setPurpose(e.target.value)} placeholder="e.g. quote for gutter cleaning" />
+                <//>
                 ${fields.lease &&
                 html`<${Field} label="Lease length" hint="How long callbacks from this business reach the agent">
                     <select value=${leaseTtlSeconds} onChange=${(e) => setLeaseTtlSeconds(e.target.value)}>
                       ${LEASE_PRESETS.map(([l, v]) => html`<option key=${v} value=${v}>${l}</option>`)}
                     </select>
-                  <//>
-                  <${Field} label="Purpose" hint="Given to the agent if the business calls back">
-                    <input value=${purpose} onInput=${(e) => setPurpose(e.target.value)} placeholder="e.g. quote for gutter cleaning" />
                   <//>`}
               </div>
 

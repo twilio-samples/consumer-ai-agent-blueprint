@@ -18,7 +18,7 @@
 - **Callback handling**: replace the shared-number message with voicemail and transcription, a human concierge, or in-app delivery.
 - **Single-use selections**: optionally limit a selection to one call (today it can place several, each audited).
 - **Unmatched lease callbacks**: handle a business calling back from a different caller ID (extra business numbers per lease, a lease-picker fallback, or voicemail to the user).
-- **Callback continuity**: use Conversation Memory directly (profile keyed by lease or user and business) instead of `leases.purpose` and `context`.
+- **Callback continuity**: use Conversation Memory directly (profile keyed by lease or user and business) instead of the `purpose` text and `leases.context`.
 - **Agent tools**: register `createAgentTools()` with an LLM once one is wired in, then delete the DEMO stand-ins: the bridge phrase match in `src/index.ts` (and `src/agent/bridge-intent.ts`), and the `leave_call` trigger in `conference/status.ts`.
 - **Destination vetting** (from the PDF):
   - line type is done (mobile destinations are flagged or refused; see `caller-id/selection.md`). Still to do: confirm the number belongs to a business (e.g. business identity data), not just that it isn't a mobile

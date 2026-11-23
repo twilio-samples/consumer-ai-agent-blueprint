@@ -33,8 +33,8 @@ export type RouteDecision =
       scenario?: CallerIdType;
       leaseId?: string;
       selectionId?: string;
-      /** For leased callbacks: what the original call was about. */
-      leasePurpose?: string | null;
+      /** What the call is for: the selection's purpose (outbound), or the lease's (scenario 2 callbacks). */
+      purpose?: string | null;
       /** True when an inbound call is a business returning a leased-number call. */
       isLeaseCallback?: boolean;
       /**
@@ -86,7 +86,7 @@ export function resolveInboundRoute(to: string | undefined, from: string | undef
       externalCustomerId: lease.externalCustomerId,
       scenario: 'business-with-proxy',
       leaseId: lease.leaseId,
-      leasePurpose: lease.purpose,
+      purpose: lease.purpose,
       isLeaseCallback: true,
       storedGreeting: lease.inboundGreeting ?? undefined,
     };
@@ -147,7 +147,7 @@ export function resolveOutboundRoute(selectionId: string | undefined, from: stri
     scenario: selection.type as CallerIdType,
     leaseId: selection.leaseId ?? undefined,
     selectionId,
-    leasePurpose: lease?.purpose ?? null,
+    purpose: selection.purpose ?? lease?.purpose ?? null,
     storedGreeting: selection.outboundGreeting ?? undefined,
     destinationCheck: destinationCheckOf(selection.authority),
   };

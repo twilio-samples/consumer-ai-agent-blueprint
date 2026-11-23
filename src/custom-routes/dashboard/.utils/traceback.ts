@@ -7,11 +7,11 @@
  * name = the business leg's CallSid):
  *
  *   outbound_call_attempts  the dial (attempt, outcome, final status)
- *   caller_id_selections    what authorised it: scenario, caller ID, the
+ *   caller_id_selections    what authorised it: scenario, purpose, caller ID, the
  *                           authority decision, destination line type, and the
  *                           user's consent evidence (snapshot at selection time)
  *   onboarding_users        the user's current record, if they still exist
- *   leases                  scenario 2: the lease and its purpose
+ *   leases                  scenario 2: the lease (and its purpose, for callbacks)
  *   events                  the call's timeline (incl. inbound callbacks and
  *                           bridge legs, which have their own CallSids)
  *
@@ -162,6 +162,8 @@ function traceCall(conferenceName: string) {
     to: attemptRow?.destination ?? received?.to_number ?? null,
     startedAt: attemptRow?.created_at ?? timeline[0]?.occurredAt ?? null,
     finalStatus: attemptRow?.call_status ?? null,
+    /** What the call was for: the selection's purpose, or the lease's for a scenario 2 callback. */
+    purpose: selection?.purpose ?? lease?.purpose ?? null,
     attempt: attemptRow
       ? {
           attemptId: attemptRow.attempt_id,
@@ -180,6 +182,7 @@ function traceCall(conferenceName: string) {
           createdAt: selection.createdAt,
           callerId: selection.callerId,
           destination: selection.destination,
+          purpose: selection.purpose ?? null,
           revokedAt: selection.revokedAt ?? null,
           revokedReason: selection.revokedReason ?? null,
           allowed: selection.authority.allowed ?? null,

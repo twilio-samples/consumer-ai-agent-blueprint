@@ -50,6 +50,7 @@ function TraceCard({ call }) {
           <dl class="kv">
             <dt>From</dt><dd>${code(call.from)}</dd>
             <dt>To</dt><dd>${code(call.to)}</dd>
+            <dt>Purpose</dt><dd>${call.purpose ?? dash}</dd>
             <dt>Attempt</dt><dd>${call.attempt ? html`${code(call.attempt.attemptId)} ${call.attempt.outcome}` : dash}</dd>
             ${call.lease && html`<dt>Lease</dt><dd>${code(call.lease.leaseId)} ${call.lease.purpose ? `· ${call.lease.purpose}` : ''}</dd>`}
           </dl>

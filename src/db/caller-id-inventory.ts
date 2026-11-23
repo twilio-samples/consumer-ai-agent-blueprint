@@ -445,6 +445,8 @@ export interface SelectionRecord {
   authority: Record<string, unknown>;
   reason: string | null;
   createdAt: string;
+  /** What the call is for (any scenario), e.g. "quote for gutter cleaning". */
+  purpose?: string | null;
   /** null = not set (TAC default greeting); '' = deliberately silent. */
   outboundGreeting?: string | null;
   inboundGreeting?: string | null;
@@ -464,8 +466,8 @@ export const selections = {
       .prepare(
         `INSERT INTO caller_id_selections
            (selection_id, external_customer_id, type, target, destination, outcome, caller_id, lease_id, authority, reason, created_at,
-            outbound_greeting, inbound_greeting)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            outbound_greeting, inbound_greeting, purpose)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         record.selectionId,
@@ -481,6 +483,7 @@ export const selections = {
         record.createdAt,
         record.outboundGreeting ?? null,
         record.inboundGreeting ?? null,
+        record.purpose ?? null,
       );
     return record;
   },
@@ -535,6 +538,7 @@ export const selections = {
       authority: JSON.parse(row.authority ?? '{}') as Record<string, unknown>,
       reason: row.reason ?? null,
       createdAt: row.created_at!,
+      purpose: row.purpose ?? null,
       outboundGreeting: row.outbound_greeting ?? null,
       inboundGreeting: row.inbound_greeting ?? null,
       revokedAt: row.revoked_at ?? null,
