@@ -189,7 +189,7 @@ place_call() {
 
 ### Scenario 1: `on-behalf-of` (the user's own number)
 
-The business sees the user's own number. Twilio must first confirm the user owns it, by calling them.
+The business sees the user's own number. Twilio must first confirm the user owns it, by calling them. (Fine for testing; at volume, verification throughput is limited, so [talk to your account team](twilio-approvals.md#verified-caller-id-throughput-scenario-1).)
 
 ```bash
 select_caller_id on-behalf-of

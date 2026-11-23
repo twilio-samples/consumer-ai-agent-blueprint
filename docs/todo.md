@@ -28,6 +28,7 @@
   - human approval before each call
 - **Number trust**: SHAKEN/STIR registration, Voice Integrity, CNAM branding of leased numbers, Voice Reputation monitoring.
 - **Scale**: size calls per second (default 1 per account; calls queue for up to 24 hours) and watch `queue_time`.
+- **Scenario 1 verification throughput**: voice verification is capped at 20 CPS on a shared Twilio account, SMS verification at 4 attempts a minute per subaccount. Agree limits with the Twilio account team, and queue or spread first verifications ([twilio-approvals.md](twilio-approvals.md#verified-caller-id-throughput-scenario-1)).
 
 ## Access decisions
 

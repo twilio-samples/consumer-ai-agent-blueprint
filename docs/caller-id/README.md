@@ -48,6 +48,7 @@ POST /caller-id/release ─► leases released / dedicated number released from 
 
 - The business sees the user's own number, so callbacks go straight to the user. Only for calling businesses (`target: business`).
 - **Maximum-security model:** possession must be approved, Twilio confirms the user owns the number with a verification call, and the verification is time-limited. This adds friction for users; lower-friction approaches are available through your Twilio sales team.
+- **Verification throughput is limited** (voice 20 CPS shared; SMS 4 a minute per subaccount): talk to your account team before relying on it at volume. See [twilio-approvals.md](../twilio-approvals.md#verified-caller-id-throughput-scenario-1).
 - Full detail: [on-behalf-of.md](on-behalf-of.md).
 
 ## 2. Business two-way with proxy (leased)

@@ -91,4 +91,5 @@ A checklist to design against, and to review before launch. **This is engineerin
 - [ ] SHAKEN/STIR registration; CNAM, Voice Integrity, spam-label monitoring; callback behaviour for every number
 - [ ] Onboarding rate limits, Verify Fraud Guard, geo-permissions; dedicated-number caps
 - [ ] Webhook signatures validated; platform routes authenticated
+- [ ] Capacity agreed with your Twilio account team: outbound CPS, scenario 1 verification throughput (voice 20 CPS shared; SMS 4 a minute per subaccount), Trust Hub profile for bridging
 - [ ] Audit trail plus consent snapshot plus purpose; retention period and purge job ⚖

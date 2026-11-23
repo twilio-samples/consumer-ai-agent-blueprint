@@ -78,6 +78,7 @@ POST /caller-id/release { userId, type?, businessNumber?, leaseId? }
 - **If the user's onboarded number changes,** release their verified caller ID and revoke their scenario 1 selections (from your onboarding update). If you only notice at selection time (the record's number differs), remove the old caller ID **before** verifying the new one, or the old one is orphaned on the account; if that removal fails, return 502 and try again later.
 - **Sweep stale state too:** expire leases past `expires_at` (routing already checks expiry at lookup, so this is housekeeping), and close pending verifications older than the reuse window.
 - **Friction:** the verification call is English only, and calls get B attestation. Lower-friction options exist through Twilio sales.
+- **Throughput is limited: raise it with the Twilio account team before relying on this scenario at volume.** As of November 2026, voice verification calls go out through a shared Twilio account capped at 20 CPS (a single account can be raised, in principle to 1,000 CPS). Verified Caller ID's SMS verification is limited to 4 attempts a minute per subaccount, with the excess blocked (a fix is in progress). Verification is once per user per TTL, so the limits bite at sign-up spikes: queue or spread first verifications, start them at onboarding rather than at the first call, and treat a refused `validationRequests.create` as "retry later".
 - Scenario 1 needs `target: business` (`400 on_behalf_of_requires_target_business`): you can't call someone from their own number.
 - Some accounts are set up by Twilio sales to present the user's number **without** account verification. In that mode, there's no verification record to bound the selection, so give it the fixed max age.
 
@@ -148,7 +149,7 @@ Every build: authority policy (fail closed) · audit row for every decision · s
 |---|---|
 | Scenario 2 | Pool table, lease allocation in one transaction + partial unique index, reuse/extend, callback routing on (To, From) with expiry at lookup, shared-number message for misses |
 | Scenario 3 | Pool table, pluggable pick strategy (LRU), shared-number message for every inbound call |
-| Scenario 1 | Verification request + status callback (adopt on 21450), your own TTL + removal sweeper |
+| Scenario 1 | Verification request + status callback (adopt on 21450), your own TTL + removal sweeper, a queue or rate limit for first verifications (and agreed limits with your Twilio account team) |
 | Scenario 4 | Buy-on-demand with race de-duplication + UNIQUE backstop, release back to Twilio |
 
 ## Gotchas
