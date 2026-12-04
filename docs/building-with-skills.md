@@ -16,10 +16,10 @@ The skills are self-contained: they work in a project that has never seen this r
 In Claude Code:
 
 ```
-/plugin install consumer-ai-agent --marketplace twilio-demos/consumer-ai-agent-blueprint
+/plugin install consumer-ai-agent --marketplace twilio-samples/consumer-ai-agent-blueprint
 ```
 
-Older Claude Code: `/plugin marketplace add twilio-demos/consumer-ai-agent-blueprint`, then `/plugin install consumer-ai-agent@consumer-ai-agent-blueprint`.
+Older Claude Code: `/plugin marketplace add twilio-samples/consumer-ai-agent-blueprint`, then `/plugin install consumer-ai-agent@consumer-ai-agent-blueprint`.
 
 To try it from a clone of this repo instead, without installing: `claude --plugin-dir <path-to-clone>/plugin`.
 

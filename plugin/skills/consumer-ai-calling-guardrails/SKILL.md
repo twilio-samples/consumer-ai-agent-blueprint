@@ -5,7 +5,7 @@ description: The guard rails a consumer AI agent needs before it phones business
 
 # Guard rails for AI calling on a user's behalf
 
-A checklist to design against, and to review before launch. **This is engineering guidance, not legal advice.** Items marked **⚖ counsel** are legal questions to settle with your lawyers before launch. The rules differ by country, by US state and by sector, and they change. Items marked **(not in the reference)** aren't implemented in https://github.com/twilio-demos/consumer-ai-agent-blueprint; build them yourself.
+A checklist to design against, and to review before launch. **This is engineering guidance, not legal advice.** Items marked **⚖ counsel** are legal questions to settle with your lawyers before launch. The rules differ by country, by US state and by sector, and they change. Items marked **(not in the reference)** aren't implemented in https://github.com/twilio-samples/consumer-ai-agent-blueprint; build them yourself.
 
 ## 1. Identify the AI, who it's for, and who is responsible
 

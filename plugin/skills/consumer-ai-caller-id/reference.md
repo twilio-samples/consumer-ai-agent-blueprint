@@ -21,7 +21,7 @@ getOnboardedUser(userId) -> OnboardedUser | undefined   // your onboarding recor
 
 **Suggested settings:** `MAX_LEASE_TTL` 90 days (in seconds), `ONE_WAY_MAX_AGE_MS` 24 h, `VERIFIED_TTL_DAYS` 30, line-type `MODE` `'warn'`, `PUBLIC_DOMAIN` = the host Twilio calls (it must match exactly, for signatures).
 
-Full working version: https://github.com/twilio-demos/consumer-ai-agent-blueprint (`src/custom-routes/caller-id/`, `src/db/caller-id-inventory.ts`).
+Full working version: https://github.com/twilio-samples/consumer-ai-agent-blueprint (`src/custom-routes/caller-id/`, `src/db/caller-id-inventory.ts`).
 
 ## 1. Selection orchestrator
 

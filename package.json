@@ -2,6 +2,7 @@
   "name": "consumer-ai-agent-blueprint",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "description": "TAC (Twilio Agent Connect) blueprint: conference-orchestrated ConversationRelay agent with per-call parameters",
   "type": "module",
   "engines": {
