@@ -83,4 +83,4 @@ POST /functions/place-outbound-call { selectionId, to } ─► the business sees
 - **The verification call is in English only.**
 - **Calls from verified caller IDs** get B attestation by default (Twilio vouches for the account, not the number). A attestation is available through Twilio sales.
 - **Twilio has no expiry for verified caller IDs.** The TTL is enforced by this service, so the sweeper must be running.
-- **Throughput is limited:** voice verification calls are capped at 20 CPS on a shared Twilio account, and SMS verification at 4 attempts per minute per subaccount. **Talk to your Twilio account team before relying on this scenario at volume.** See [twilio-approvals.md](../twilio-approvals.md#verified-caller-id-throughput-scenario-1).
+- **Throughput is limited:** voice verification calls are capped at 20 CPS by default, and SMS verification at 4 attempts per minute per subaccount. **Talk to your Twilio account team before relying on this scenario at volume.** See [twilio-approvals.md](../twilio-approvals.md#verified-caller-id-throughput-scenario-1).

@@ -1,3 +1,6 @@
+// Copyright 2026 Twilio Inc.
+// SPDX-License-Identifier: MIT
+
 /**
  * Entry point.
  *

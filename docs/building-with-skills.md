@@ -116,7 +116,7 @@ Ask the agent to write a provisioning script that creates these and saves the SI
 | Topic | Why |
 |---|---|
 | **Trust Hub Business Profile** | Bridging the user in needs it: without one, Twilio rejects the third leg (error 10004) |
-| **Verified caller ID throughput (scenario 1)** | Voice verification calls are capped at 20 CPS on a shared Twilio account (raisable per account); SMS verification at 4 attempts a minute per subaccount, with the excess blocked. Agree limits for your expected sign-up volume ([details](twilio-approvals.md#verified-caller-id-throughput-scenario-1)) |
+| **Verified caller ID throughput (scenario 1)** | Voice verification calls are capped at 20 CPS by default (your account team can raise it); SMS verification at 4 attempts a minute per subaccount, with the excess blocked. Agree limits for your expected sign-up volume ([details](twilio-approvals.md#verified-caller-id-throughput-scenario-1)) |
 | **Outbound calls per second** | Accounts start at 1 CPS; calls beyond it queue. Size it for your peak |
 | **Lookup packages** | SIM swap, identity match and national ID need approvals before they return data |
 | **Lower-friction caller ID options** | Alternatives to verifying each user's number exist through Twilio sales |
