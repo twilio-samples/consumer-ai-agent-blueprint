@@ -7,7 +7,7 @@ description: Make a consumer AI calling product traceback-ready - store what's n
 
 A **traceback request** asks you to show who originated a call and on whose behalf. It usually gives you the **calling number, the called number and a time**, sometimes a CallSid, and it can arrive months after the call, after the user has left. Answering it well comes down to what you stored at the time.
 
-Reference implementation: https://github.com/twilio-demos/consumer-ai-agent-blueprint (`src/custom-routes/dashboard/.utils/traceback.ts`, `src/scripts/traceback.ts`). The tables for decisions and dial attempts are in the `consumer-ai-caller-id` skill's `schema.sql` (`caller_id_selections`, `outbound_call_attempts`, `leases`); this skill adds `events`.
+Reference implementation: https://github.com/twilio-samples/consumer-ai-agent-blueprint (`src/custom-routes/dashboard/.utils/traceback.ts`, `src/scripts/traceback.ts`). The tables for decisions and dial attempts are in the `consumer-ai-caller-id` skill's `schema.sql` (`caller_id_selections`, `outbound_call_attempts`, `leases`); this skill adds `events`.
 
 ## Store this at the time (it can't be rebuilt later)
 

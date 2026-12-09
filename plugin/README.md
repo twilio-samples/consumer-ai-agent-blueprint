@@ -20,10 +20,10 @@ They reference each other by name: onboarding feeds caller ID; caller ID's selec
 ## Install
 
 ```
-/plugin install consumer-ai-agent --marketplace twilio-demos/consumer-ai-agent-blueprint
+/plugin install consumer-ai-agent --marketplace twilio-samples/consumer-ai-agent-blueprint
 ```
 
-Older Claude Code: `/plugin marketplace add twilio-demos/consumer-ai-agent-blueprint`, then `/plugin install consumer-ai-agent@consumer-ai-agent-blueprint`.
+Older Claude Code: `/plugin marketplace add twilio-samples/consumer-ai-agent-blueprint`, then `/plugin install consumer-ai-agent@consumer-ai-agent-blueprint`.
 
 ## Try it locally
 

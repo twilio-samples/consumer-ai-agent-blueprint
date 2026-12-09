@@ -7,7 +7,7 @@ description: Run every call of a consumer AI voice agent inside a Twilio Confere
 
 Put **every** call, inbound or outbound, in a conference, and bring the AI in as a **participant**. The business's leg stays put while you add or remove others: bridge in the user, hand over to a human, add a supervisor. A plain `<Connect><ConversationRelay>` on the business's leg can't do that.
 
-Reference implementation (TypeScript, Twilio Agent Connect "TAC", which wraps ConversationRelay): https://github.com/twilio-demos/consumer-ai-agent-blueprint (`src/custom-routes/conference/`, `src/custom-routes/functions/`). Code for each step: [reference.md](reference.md).
+Reference implementation (TypeScript, Twilio Agent Connect "TAC", which wraps ConversationRelay): https://github.com/twilio-samples/consumer-ai-agent-blueprint (`src/custom-routes/conference/`, `src/custom-routes/functions/`). Code for each step: [reference.md](reference.md).
 
 ## The call, leg by leg
 

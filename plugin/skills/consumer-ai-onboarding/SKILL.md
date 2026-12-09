@@ -7,7 +7,7 @@ description: Onboard the person a consumer AI agent acts for, with Twilio Verify
 
 Before an AI agent acts for someone, confirm that **they hold the phone number** they'll be represented by. That's what placing calls on their behalf needs, and it's all most products need. Onboarding **stores what happened**; it doesn't decide access. Your caller-ID policy (see the `consumer-ai-caller-id` skill) reads the record later.
 
-Reference implementation: https://github.com/twilio-demos/consumer-ai-agent-blueprint (`src/custom-routes/onboarding/`).
+Reference implementation: https://github.com/twilio-samples/consumer-ai-agent-blueprint (`src/custom-routes/onboarding/`).
 
 ## Say the right thing about it
 

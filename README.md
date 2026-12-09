@@ -66,7 +66,7 @@ Using Claude Code? The repo ships skills for setup, domain updates, call diagnos
 **Building this into your own product with a coding agent?** The repo also ships a Claude Code plugin of *build* skills ([plugin/](plugin/README.md)): onboarding, caller ID, conference calls, bridging, guard rails and traceback. **[docs/building-with-skills.md](docs/building-with-skills.md)** walks through building a fresh repo with them:
 
 ```
-/plugin install consumer-ai-agent --marketplace twilio-demos/consumer-ai-agent-blueprint
+/plugin install consumer-ai-agent --marketplace twilio-samples/consumer-ai-agent-blueprint
 ```
 
 **[docs/quickstart.md](docs/quickstart.md)** has the full walkthrough, including the curl steps an AI platform would use.

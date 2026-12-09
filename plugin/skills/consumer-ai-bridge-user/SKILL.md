@@ -9,7 +9,7 @@ Mid-call, the business asks to speak to the person the AI represents ("can I spe
 
 **Requires conference-based calls:** the AI must already be a participant in a conference that holds the business's leg (see the `consumer-ai-conference-calls` skill). A plain `<Connect><ConversationRelay>` call can't take a third party.
 
-Reference implementation: https://github.com/twilio-demos/consumer-ai-agent-blueprint (`src/custom-routes/functions/bridge-primary-user/`).
+Reference implementation: https://github.com/twilio-samples/consumer-ai-agent-blueprint (`src/custom-routes/functions/bridge-primary-user/`).
 
 ## Requirement: an approved Trust Hub Business Profile
 

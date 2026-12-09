@@ -7,7 +7,7 @@ description: Choose and manage the caller ID a consumer AI agent uses when it ph
 
 An AI agent calls businesses **for a person** (the "user"). Before every call your platform asks: which number does the business see, and what happens if the business calls that number back? This skill builds that decision as a small service: **select a caller ID → place the call with it → route callbacks → release**.
 
-Reference implementation (TypeScript, Twilio Agent Connect, SQLite): https://github.com/twilio-demos/consumer-ai-agent-blueprint (`src/custom-routes/caller-id/`). Copy patterns, not the repo: everything you need is in this skill and its two files.
+Reference implementation (TypeScript, Twilio Agent Connect, SQLite): https://github.com/twilio-samples/consumer-ai-agent-blueprint (`src/custom-routes/caller-id/`). Copy patterns, not the repo: everything you need is in this skill and its two files.
 
 - [schema.sql](schema.sql): portable tables for pools, leases, selections, call attempts, verified caller IDs
 - [reference.md](reference.md): code for each step (twilio-node), including lease allocation and the Twilio calls

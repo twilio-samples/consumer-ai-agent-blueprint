@@ -5,6 +5,7 @@
   "author": {
     "name": "Twilio"
   },
-  "homepage": "https://github.com/twilio-demos/consumer-ai-agent-blueprint",
-  "repository": "https://github.com/twilio-demos/consumer-ai-agent-blueprint"
+  "homepage": "https://github.com/twilio-samples/consumer-ai-agent-blueprint",
+  "repository": "https://github.com/twilio-samples/consumer-ai-agent-blueprint",
+  "license": "MIT"
 }
