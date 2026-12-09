@@ -13,7 +13,7 @@ Skills that teach a coding agent to **build** the pieces of a consumer AI agent 
 
 They reference each other by name: onboarding feeds caller ID; caller ID's selection drives the conference call; bridging needs a conference call; guard rails and traceback cut across all of them.
 
-**Before you rely on scenario 1 (the user's own number) at volume,** talk to your Twilio account team: verification throughput is limited (voice 20 CPS on a shared account; SMS 4 attempts a minute per subaccount). See [the guide's account-team checklist](../docs/building-with-skills.md#talk-to-your-twilio-account-team-before-launch).
+**Before you rely on scenario 1 (the user's own number) at volume,** talk to your Twilio account team: verification throughput is limited (voice 20 CPS; SMS 4 attempts a minute per subaccount). See [the guide's account-team checklist](../docs/building-with-skills.md#talk-to-your-twilio-account-team-before-launch).
 
 **Building a fresh repo with these?** Follow [docs/building-with-skills.md](../docs/building-with-skills.md): install, the build order with a prompt for each step, testing without spending money, the Twilio resources to create, and a real smoke test.
 

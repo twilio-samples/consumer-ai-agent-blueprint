@@ -23,12 +23,12 @@ Until a package is approved, its check is stored as `unavailable` with the Twili
 
 ## Verified caller ID throughput (scenario 1)
 
-**Raise this with your Twilio account team before relying on scenario 1 at volume.** Verifying a user's own number as a caller ID has platform limits that a single account can hit quickly. Twilio's current guidance (November 2026):
+**Raise this with your Twilio account team before relying on scenario 1 at volume.** Verifying a user's own number as a caller ID has throughput limits that a sign-up spike can reach quickly:
 
 | Verification method | Limit | Notes |
 |---|---|---|
-| **Voice call** (what this repo uses: `validationRequests.create`) | Validation calls go out through one shared internal Twilio account, capped at **20 calls per second (CPS)** | A single account can in principle reach 1,000 CPS, so there's room to scale once the volume is known. Twilio is preparing instructions for raising the limit per account: ask your account team |
-| **SMS** (Verified Caller ID also supports verifying by SMS OTP) | **4 verification attempts per minute, per subaccount.** Anything over that is blocked | Twilio engineering is working on a fix. Until then, this is the limit high-volume consumer AI accounts are hitting |
+| **Voice call** (what this repo uses: `validationRequests.create`) | Capped at **20 calls per second (CPS)** by default | Your Twilio account team can raise the limit for your account once your expected volume is known |
+| **SMS** (Verified Caller ID also supports verifying by SMS OTP) | **4 verification attempts per minute, per subaccount.** Anything over that is blocked | Plan for it at high sign-up volume (this repo verifies by voice call) |
 
 - **What it means for your design:**
   - Verification is one-time per user per TTL (30 days by default, reset on each use), so the limit bites during **sign-up spikes and launches**, not steady state.

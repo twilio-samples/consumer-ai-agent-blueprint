@@ -99,7 +99,7 @@ Using Claude Code? The repo ships skills for setup, domain updates, call diagnos
 - No LLM: the agent replies with a fixed placeholder message (and can bridge the user in on request). Replace it in `src/index.ts`.
 - Device Intelligence isn't implemented.
 - Bridging the user into a call needs an approved Trust Hub Business Profile; see [Twilio approvals](docs/twilio-approvals.md#voice-concurrency-required-for-bridging).
-- Scenario 1 (the user's own number) has verification throughput limits (voice 20 CPS shared; SMS 4 a minute per subaccount): talk to your Twilio account team before relying on it at volume. See [Twilio approvals](docs/twilio-approvals.md#verified-caller-id-throughput-scenario-1).
+- Scenario 1 (the user's own number) has verification throughput limits (voice 20 CPS; SMS 4 a minute per subaccount): talk to your Twilio account team before relying on it at volume. See [Twilio approvals](docs/twilio-approvals.md#verified-caller-id-throughput-scenario-1).
 
 ## License
 

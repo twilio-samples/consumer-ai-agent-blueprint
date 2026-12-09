@@ -30,7 +30,7 @@ All three participants join with `endConferenceOnExit: true`; `leave_call` turns
 | Symptom | Likely cause | How to confirm |
 |---|---|---|
 | Bridge: busy tone, consumer's phone never rings | Account concurrency limit (no approved Trust Hub Business Profile) | `bridge.failed` event / alert **10004** |
-| Scenario 1 selections fail with `502 validation_request_failed` during a busy period | Verified caller ID throughput limit (voice verification 20 CPS on a shared Twilio account; SMS verification 4 a minute per subaccount) | The Twilio error code in the server log; how many verifications started around then. Retry later; raise volume with the Twilio account team (`docs/twilio-approvals.md`) |
+| Scenario 1 selections fail with `502 validation_request_failed` during a busy period | Verified caller ID throughput limit (voice verification 20 CPS; SMS verification 4 a minute per subaccount) | The Twilio error code in the server log; how many verifications started around then. Retry later; raise volume with the Twilio account team (`docs/twilio-approvals.md`) |
 | Long silence before the outbound greeting | Synchronous AMD (`OUTBOUND_AMD_ENABLED=true`) | ~5 s gap between `in-progress` and `call.received` |
 | No greeting when the business is a queue/IVR (e.g. Flex) | The number answered instantly; the greeting played into the queue | `in-progress` within ~0.5 s; Flex agent leg starts seconds later |
 | Business hears nothing from the AI, agent leg tagged "silence" | The human side's mic (e.g. Flex browser audio) | Insights summary tags `silence`, audio-level warnings |
