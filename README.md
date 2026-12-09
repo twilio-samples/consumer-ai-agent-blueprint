@@ -100,3 +100,9 @@ Using Claude Code? The repo ships skills for setup, domain updates, call diagnos
 - Device Intelligence isn't implemented.
 - Bridging the user into a call needs an approved Trust Hub Business Profile; see [Twilio approvals](docs/twilio-approvals.md#voice-concurrency-required-for-bridging).
 - Scenario 1 (the user's own number) has verification throughput limits (voice 20 CPS shared; SMS 4 a minute per subaccount): talk to your Twilio account team before relying on it at volume. See [Twilio approvals](docs/twilio-approvals.md#verified-caller-id-throughput-scenario-1).
+
+## License
+
+[MIT](LICENSE), Copyright 2026 Twilio Inc. See [CONTRIBUTING.md](CONTRIBUTING.md) to contribute, [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) for the code of conduct and [SECURITY.md](SECURITY.md) to report a security problem.
+
+The dashboard loads React, React DOM and htm (all MIT) from esm.sh at runtime; they aren't copied into this repository.
